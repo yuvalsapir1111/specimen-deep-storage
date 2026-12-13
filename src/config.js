@@ -1,0 +1,40 @@
+'use strict';
+// Global constants and small helpers shared by every module.
+const TILE = 16;
+const VW = 640, VH = 360;        // internal render resolution
+const DT = 1 / 60;               // fixed simulation step
+
+const T = { EMPTY: 0, ROCK: 1, METAL: 2, GRATE: 3, VENT: 4, RUBBLE: 5 };
+
+const COL = {
+  alien: '#b6ff3a',
+  alienRGB: '182,255,58',
+  flesh: '#4e3f58', fleshHi: '#75637f', fleshLo: '#2f2538', limb: '#241a2a',
+  blood: ['#5e0a0c', '#7a0d0d', '#8f1414', '#4a0608', '#6b0b0e'],
+  goo: ['#8fb52a', '#5f7d1a', '#b6d83a', '#4b5f1a'],
+  radio: '#d6e68a',
+};
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const randi = (a, b) => Math.floor(rand(a, b + 1));
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const approach = (v, t, s) => (v < t ? Math.min(v + s, t) : Math.max(v - s, t));
+const easeOut = t => 1 - (1 - t) * (1 - t);
+
+// Seeded RNG so the procedural level art is identical on every load.
+function mulberry(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return c;
+}

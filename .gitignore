@@ -1,0 +1,6 @@
+# Only the playable game is published (index.html + src/). Everything else stays local.
+PRD.md
+concept/
+tools/
+dist/
+.claude/
