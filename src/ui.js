@@ -21,6 +21,8 @@ const UI = {
   // this run (playtest: "hints are on screen all the time"). Reset on a new game.
   learned: new Set(),
   ALWAYS: new Set(['HOME. PRESS E.', 'TOO BRIGHT.']),
+  // the Tab tip outranks the tutorial for its full hold time
+  get LOCKED() { return this.instinct && this.instinct.text === 'HOLD TAB.' && this.instinct.t < 4.5; },
   hintActions(hint) {
     if (!hint) return [];
     const h = ' ' + hint.toUpperCase() + ' ', out = [];
@@ -29,12 +31,14 @@ const UI = {
     if (/[^A-Z]Q[^A-Z]/.test(h)) out.push('ability');
     if (/[^A-Z]E[^A-Z]/.test(h)) out.push('hunt');
     if (/SPACE/.test(h)) out.push('jump');
+    if (/TAB/.test(h)) out.push('controls');
     if (/[^A-Z]A \/ D[^A-Z]/.test(h)) out.push('left', 'right');
     else if (/[^A-Z]W[^A-Z]/.test(h)) out.push('up');
     return out;
   },
   say(text, hint = '') {
     if (this.learned.has(text) && !this.ALWAYS.has(text)) return;
+    if (this.LOCKED && text !== 'HOLD TAB.') { this.pending = { text, hint }; return; }
     const cur = this.instinct;
     if (cur && cur.text === text && cur.hint === hint) { this.pending = undefined; return; }
     if (cur && cur.t < this.HOLD && !this.URGENT.has(text)) { this.pending = { text, hint }; return; }
@@ -61,11 +65,19 @@ const UI = {
     }
     if (typeof G !== 'undefined' && G.form !== this.formSeen) { if (this.formSeen && G.form !== 'spore') this.newPowerT = 8; this.formSeen = G.form; }
     this.newPowerT = Math.max(0, (this.newPowerT || 0) - dt);
-    if (this.intro) { this.intro.t += dt; if (this.intro.t > 9 || (this.intro.t > 0.6 && Input.anyHit())) this.intro = null; }
+    if (this.intro) {
+      // Omer 15.12: no skipping in the first 2 s (people skipped it by accident), then any key skips
+      this.intro.t += dt;
+      if (this.intro.t > 11 || (this.intro.t > TUNE.introLock && Input.anyHit())) {
+        this.intro = null;
+        this.instinct = null; this.pending = undefined;
+        this.say('HOLD TAB.', 'TAB: all your controls and powers, any time');   // teach the Tab overlay right away
+      }
+    }
     if (this.hpFlash) this.hpFlash.t = Math.max(0, this.hpFlash.t - dt);
     this.objT = (this.objT || 0) + dt;
 
-    if (this.pending !== undefined && (!this.instinct || this.instinct.t >= this.HOLD)) {
+    if (this.pending !== undefined && (!this.instinct || this.instinct.t >= this.HOLD) && !this.LOCKED) {
       const p = this.pending; this.pending = undefined;
       this.instinct = p ? { text: p.text, hint: p.hint, t: 0 } : null;
     }
@@ -128,7 +140,7 @@ const UI = {
   },
   // The opening: three lines of story, any key skips.
   drawIntro(s, k, ox, oy, font) {
-    const it = this.intro, a = Math.min(1, it.t * 1.5, (9 - it.t) / 1.2);
+    const it = this.intro, a = Math.min(1, it.t * 4, (11 - it.t) / 1.2);
     s.save(); s.globalAlpha = Math.max(0, a);
     s.fillStyle = 'rgba(0,0,0,0.78)'; s.fillRect(ox, oy, VW * k, VH * k);
     s.textAlign = 'center'; s.textBaseline = 'middle';
@@ -140,7 +152,7 @@ const UI = {
       s.fillText(ln, ox + (VW / 2) * k, oy + (VH / 2 - 22 + i * 18) * k);
     });
     s.globalAlpha = Math.max(0, a) * 0.6; s.font = font(5.5); s.fillStyle = '#9aa58a';
-    s.fillText('any key', ox + (VW / 2) * k, oy + (VH - 30) * k);
+    if (it.t > TUNE.introLock) s.fillText('press any key', ox + (VW / 2) * k, oy + (VH - 30) * k);
     s.restore();
   },
 
