@@ -38,3 +38,20 @@ function makeCanvas(w, h) {
   c.width = w; c.height = h;
   return c;
 }
+
+// ------------------------------------------------------------------
+// TUNE: every balance / feel number added from playtests lives here (v0.4+).
+// Change these, not the game files.
+const TUNE = {
+  version: 'v0.4',
+  // Rendering: cap the backing canvas so huge / high-DPI screens don't tank the frame rate.
+  maxRenderScale: 3,        // max display pixels per game pixel (640x360 game -> at most 1920x1080 backing)
+  // Screen flashes (1 = the old full-strength look)
+  flashScale: 0.45,         // full-screen white flashes
+  redScale: 0.5,            // red damage overlay
+  caScale: 0.5,             // chromatic split on big hits
+  maxParticles: 700,        // oldest particles are dropped past this
+  maxLightFlashes: 14,
+  // Prompts
+  promptHold: 3.2,          // seconds a prompt stays up before the next one may replace it
+};

@@ -13,7 +13,7 @@ const UI = {
 
   // Pacing: a prompt stays up at least HOLD seconds so it can be read; the newest wanted prompt waits
   // in "pending" (null = clear). Warnings that need a reaction right now cut in.
-  HOLD: 2.2,
+  HOLD: TUNE.promptHold,
   URGENT: new Set(['RUN.', 'FREEZE.', 'DODGE.', 'FIRE.', 'TOO BRIGHT.', 'POUNCE.', 'NOW. THE TANK.', 'TAKE IT.', 'FEED.']),
   pending: undefined,
   radioGap: 0,

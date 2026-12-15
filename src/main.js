@@ -12,16 +12,30 @@ const grain = makeCanvas(160, 160);
   g.putImageData(img, 0, 0);
 }
 
-let K = 1, OX = 0, OY = 0, scanPattern = null;
+let K = 1, OX = 0, OY = 0, scanPattern = null, grainPattern = null, vignette = null;
 function resize() {
   const dpr = window.devicePixelRatio || 1;
-  screen.width = Math.floor(innerWidth * dpr); screen.height = Math.floor(innerHeight * dpr);
+  // Backing resolution is capped (TUNE.maxRenderScale): a 4K or high-DPI screen used to render every
+  // full-screen layer at up to 3840x2160 each frame, which is what made the game lag on some laptops.
+  // The browser scales the capped canvas up to the window.
+  let bw = innerWidth * dpr, bh = innerHeight * dpr;
+  const full = Math.min(bw / VW, bh / VH);
+  if (full > TUNE.maxRenderScale) { const s = TUNE.maxRenderScale / full; bw *= s; bh *= s; }
+  screen.width = Math.floor(bw); screen.height = Math.floor(bh);
   screen.style.width = innerWidth + 'px'; screen.style.height = innerHeight + 'px';
   K = Math.min(screen.width / VW, screen.height / VH);
   OX = (screen.width - VW * K) / 2; OY = (screen.height - VH * K) / 2;
   const sp = makeCanvas(1, Math.max(2, Math.round(K)));
   const g = sp.getContext('2d'); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 0, 1, 1);
   scanPattern = sctx.createPattern(sp, 'repeat');
+  grainPattern = sctx.createPattern(grain, 'repeat');
+  // vignette baked once per resize instead of a new gradient every frame
+  vignette = makeCanvas(screen.width, screen.height);
+  const vc = vignette.getContext('2d');
+  const cxs = OX + VW * K / 2, cys = OY + VH * K / 2;
+  const vg = vc.createRadialGradient(cxs, cys, VH * K * 0.35, cxs, cys, VW * K * 0.62);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.75)');
+  vc.fillStyle = vg; vc.fillRect(OX, OY, VW * K, VH * K);
 }
 addEventListener('resize', resize);
 
@@ -805,10 +819,11 @@ function present() {
   else if (G.state === 'mutate') { fx = G.player.cx - G.camX; fy = G.player.cy - 10 - G.camY; }
   const sx = clamp(fx - sw / 2, 0, VW - sw), sy = clamp(fy - sh / 2, 0, VH - sh);
   sctx.drawImage(view, sx, sy, sw, sh, OX, OY, VW * K, VH * K);
-  if (FX.ca > 0.02) {
+  const ca = FX.ca * TUNE.caScale;
+  if (ca > 0.02) {
     sctx.globalCompositeOperation = 'lighter';
-    sctx.globalAlpha = 0.22 * Math.min(1, FX.ca);
-    const o = 3 * K * Math.min(1, FX.ca);
+    sctx.globalAlpha = 0.22 * Math.min(1, ca);
+    const o = 3 * K * Math.min(1, ca);
     sctx.drawImage(view, sx, sy, sw, sh, OX + o, OY, VW * K, VH * K);
     sctx.drawImage(view, sx, sy, sw, sh, OX - o, OY + o * 0.3, VW * K, VH * K);
     sctx.globalAlpha = 1; sctx.globalCompositeOperation = 'source-over';
@@ -817,30 +832,28 @@ function present() {
   sctx.globalAlpha = 0.05;
   const gx = Math.random() * 160, gy = Math.random() * 160;
   sctx.save(); sctx.translate(-gx, -gy);
-  sctx.fillStyle = sctx.createPattern(grain, 'repeat');
+  sctx.fillStyle = grainPattern;
   sctx.fillRect(OX + gx, OY + gy, VW * K, VH * K);
   sctx.restore();
   sctx.globalAlpha = 1;
   sctx.fillStyle = scanPattern; sctx.fillRect(OX, OY, VW * K, VH * K);
-  const cxs = OX + VW * K / 2, cys = OY + VH * K / 2;
-  const vg = sctx.createRadialGradient(cxs, cys, VH * K * 0.35, cxs, cys, VW * K * 0.62);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.75)');
-  sctx.fillStyle = vg; sctx.fillRect(OX, OY, VW * K, VH * K);
+  sctx.drawImage(vignette, 0, 0);
   // letterbox bars during the sequence
   if (G.state === 'seq' || G.state === 'mutate' || G.state === 'launch') {
     const st = G.seq ? G.seq.t : G.mut ? G.mut.t : G.launch ? G.launch.t : 1;
     const b = Math.min(1, st * 2) * 28 * K;
     sctx.fillStyle = '#000'; sctx.fillRect(OX, OY, VW * K, b); sctx.fillRect(OX, OY + VH * K - b, VW * K, b);
   }
-  if (FX.red > 0) { sctx.fillStyle = `rgba(150,0,0,${FX.red * 0.5})`; sctx.fillRect(OX, OY, VW * K, VH * K); }
-  const wa = Math.max(FX.white * 0.6, Math.min(1, FX.blind));
+  const red = Math.min(0.5, FX.red) * TUNE.redScale;
+  if (red > 0) { sctx.fillStyle = `rgba(150,0,0,${red * 0.5})`; sctx.fillRect(OX, OY, VW * K, VH * K); }
+  const wa = Math.max(FX.white * 0.6 * TUNE.flashScale, Math.min(1, FX.blind));
   if (wa > 0) { sctx.fillStyle = `rgba(255,255,255,${wa})`; sctx.fillRect(OX, OY, VW * K, VH * K); }
 }
 
 function drawTitleText() {
   const s = sctx, k = K, cx = OX + VW * K / 2;
   s.save(); s.textAlign = 'center'; s.textBaseline = 'middle';
-  const flick = Math.random() < 0.06 ? 0.3 : 1;
+  const flick = Math.random() < 0.015 ? 0.5 : 1;   // was 6% at 0.3: too much flashing
   s.globalAlpha = flick;
   s.shadowColor = `rgba(${COL.alienRGB},0.9)`; s.shadowBlur = 18 * k;
   s.fillStyle = COL.alien; s.font = `bold ${Math.round(46 * k)}px "Courier New", monospace`;
