@@ -193,7 +193,7 @@ class Host {
         if (ix) this.face = ix;
         if (this.form === 'abom') {
           if (this.iHold >= 0.22) { if (this.dashCd <= 0) this.startDash(); else this.state = 'move'; }
-          else if (!Input.held('ability')) { if (this.lashCd <= 0) { this.lashCd = TUNE.lashCooldown; this.startWhip(); } else this.state = 'move'; }
+          else if (!Input.held('ability')) { if (this.lashCd <= 0) { this.lashCd = TUNE.lashCooldown; G.flags.abomLash = true; this.startWhip(); } else this.state = 'move'; }
           break;
         }
         if (this.iHold > 0.4 && !this.screamReady && this.screamCd <= 0) { this.screamReady = true; Sfx.play('whisper'); }

@@ -27,8 +27,6 @@ const UI = {
     if (this.instinct && this.instinct.t < this.HOLD) { this.pending = null; return; }
     this.instinct = null; this.pending = undefined;
   },
-  // A big two-line card after each evolution: what the new body KEPT and what is NEW.
-  card(title, lines) { this.cardBox = { title, lines, t: 0 }; },
   radio(text, delay = 0) { this.queue.push({ text, delay }); },
   reset() { this.instinct = null; this.pending = undefined; this.log.length = 0; this.queue.length = 0; this.radioGap = 0; },
 
@@ -36,7 +34,7 @@ const UI = {
     if (this.instinct) this.instinct.t += dt;
     if (this.hpFlash) this.hpFlash.t = Math.max(0, this.hpFlash.t - dt);
     this.objT = (this.objT || 0) + dt;
-    if (this.cardBox) { this.cardBox.t += dt; if (this.cardBox.t > TUNE.keptCardTime) this.cardBox = null; }
+
     if (this.pending !== undefined && (!this.instinct || this.instinct.t >= this.HOLD)) {
       const p = this.pending; this.pending = undefined;
       this.instinct = p ? { text: p.text, hint: p.hint, t: 0 } : null;
@@ -53,6 +51,75 @@ const UI = {
     }
     for (const l of this.log) l.t += dt;
     this.log = this.log.filter(l => l.t < 11);
+  },
+
+  ABILITIES: {
+    host: [['SPACE', 'climb', 'kept', 'clung'], ['SHIFT', 'dodge', '', 'dodged'], ['E', 'take', '', 'exec'], ['Q', 'locked', 'lock', '']],
+    choir: [['SPACE', 'climb', '', 'clung'], ['SHIFT', 'dodge', '', 'dodged'], ['E', 'take', '', 'exec'], ['Q', 'lash', 'new', 'whipped'], ['hold Q', 'scream', 'new', 'screamed']],
+    abom: [['SPACE', 'climb', '', 'clung'], ['SHIFT', 'dodge', '', 'dodged'], ['E', 'take', '', 'exec'], ['Q', 'lash', 'kept', 'abomLash'], ['hold Q', 'charge', 'new', 'dashed']],
+  },
+  drawAbilityBar(s, k, ox, oy, game, font) {
+    const p = game.player, list = this.ABILITIES[game.form], t = game.time;
+    if (this.barForm !== game.form) { this.barForm = game.form; this.barT = t; }
+    const flare = Math.max(0, 1 - (t - this.barT) / 2.5);        // the whole bar flares when the body changes
+    const sw = 46 * k, sh = 26 * k, gap = 4 * k, x0 = ox + 8 * k, y0 = oy + (VH - 34) * k;
+    s.save(); s.textAlign = 'center'; s.textBaseline = 'middle';
+    list.forEach(([key, name, tag, flag], i) => {
+      const x = x0 + i * (sw + gap), y = y0;
+      const fresh = tag && tag !== 'lock' && !(flag && G.flags[flag]);
+      const locked = tag === 'lock';
+      const cd = name === 'scream' ? p.screamCd / 5 : name === 'charge' ? p.dashCd / 1.3 : name === 'lash' && game.form === 'abom' ? p.lashCd / TUNE.lashCooldown : 0;
+      const tc = tag === 'new' ? '255,210,80' : '190,140,255';
+      const glow = fresh ? 0.55 + 0.45 * Math.sin(t * 6) : 0;
+      if (fresh || flare > 0) { s.shadowColor = `rgba(${fresh ? tc : '182,255,58'},0.9)`; s.shadowBlur = (8 * Math.max(glow, flare)) * k; }
+      s.fillStyle = locked ? 'rgba(20,20,20,0.6)' : 'rgba(6,10,4,0.72)'; s.fillRect(x, y, sw, sh);
+      s.shadowBlur = 0;
+      s.strokeStyle = fresh ? `rgba(${tc},${0.6 + 0.4 * glow})` : locked ? 'rgba(120,120,120,0.5)' : `rgba(150,200,90,${0.45 + 0.5 * flare})`;
+      s.lineWidth = Math.max(1, k * (fresh ? 1.4 : 0.8)); s.strokeRect(x, y, sw, sh);
+      if (cd > 0) { s.fillStyle = 'rgba(0,0,0,0.55)'; s.fillRect(x, y, sw, sh * Math.min(1, cd)); }
+      s.font = font(7); s.fillStyle = locked ? (p.lockedQ > 0 ? '#ff8a6a' : '#777') : '#f2ecd8';
+      s.fillText(locked ? 'Q 🔒' : key, x + sw / 2, y + 9 * k);
+      s.font = font(5.5); s.fillStyle = locked ? (p.lockedQ > 0 ? '#ff8a6a' : '#666') : 'rgba(200,220,170,0.9)';
+      s.fillText(locked ? (p.lockedQ > 0 ? 'mutate first' : 'locked') : name, x + sw / 2, y + 19 * k);
+      if (fresh) {                                              // NEW / KEPT tag sits on the top edge
+        s.font = font(5); const tw = s.measureText(tag.toUpperCase()).width + 4 * k;
+        s.fillStyle = `rgb(${tc})`; s.fillRect(x + sw / 2 - tw / 2, y - 4 * k, tw, 7 * k);
+        s.fillStyle = '#120a00'; s.fillText(tag.toUpperCase(), x + sw / 2, y - 0.5 * k);
+      }
+    });
+    s.restore();
+  },
+  // The ship's launch button: big, shiny, pulsing, impossible to miss. No "press here" text, just the key.
+  drawBigButton(s, k, x, y, t, label) {
+    const pulse = 1 + 0.12 * Math.sin(t * 5), R = 20 * k * pulse;
+    s.save();
+    // light rays turning behind it
+    s.translate(x, y);
+    for (let i = 0; i < 12; i++) {
+      const a = t * 0.8 + i * Math.PI / 6;
+      s.fillStyle = `rgba(255,220,90,${0.10 + 0.08 * Math.sin(t * 4 + i)})`;
+      s.beginPath(); s.moveTo(0, 0); s.arc(0, 0, R * 2.6, a - 0.09, a + 0.09); s.closePath(); s.fill();
+    }
+    // expanding ring
+    const ring = (t * 0.9) % 1;
+    s.strokeStyle = `rgba(255,230,120,${1 - ring})`; s.lineWidth = 2 * k;
+    s.beginPath(); s.arc(0, 0, R * (1 + ring * 1.4), 0, Math.PI * 2); s.stroke();
+    // the button: gold dome with a highlight
+    s.shadowColor = 'rgba(255,210,80,1)'; s.shadowBlur = 22 * k;
+    const g = s.createRadialGradient(-R * 0.35, -R * 0.4, R * 0.1, 0, 0, R);
+    g.addColorStop(0, '#fffbe0'); g.addColorStop(0.35, '#ffd447'); g.addColorStop(1, '#c47a00');
+    s.fillStyle = g; s.beginPath(); s.arc(0, 0, R, 0, Math.PI * 2); s.fill();
+    s.shadowBlur = 0;
+    s.strokeStyle = '#fff3b0'; s.lineWidth = 1.5 * k; s.stroke();
+    // a shine sweeping across
+    const sweep = ((t * 0.7) % 1.6) - 0.3;
+    s.save(); s.beginPath(); s.arc(0, 0, R, 0, Math.PI * 2); s.clip();
+    s.fillStyle = 'rgba(255,255,255,0.55)'; s.fillRect(-R + sweep * 2 * R, -R, R * 0.3, R * 2);
+    s.restore();
+    s.font = `bold ${Math.round(18 * k * pulse)}px "Courier New", monospace`;
+    s.textAlign = 'center'; s.textBaseline = 'middle'; s.fillStyle = '#3a1d00';
+    s.fillText(label || 'E', 0, k);
+    s.restore();
   },
 
   draw(s, k, ox, oy, game) {
@@ -93,16 +160,6 @@ const UI = {
       else put(game.form === 'choir' ? 'CHOIR' : 'ABOMINATION', 'rgba(190,140,255,0.85)');
       put(lit ? '◉ IN LIGHT' : '○ IN DARK', lit ? '#ffb347' : 'rgba(150,200,90,0.7)');
       if (game.feedCd > 0) put(`SATED ${Math.ceil(game.feedCd)}s`, 'rgba(230,120,110,0.85)');
-      if (game.form !== 'host') {   // line 2: the Q powers
-        const pw = game.form === 'choir'
-          ? [['lash', true], ['scream', p.screamCd <= 0]]
-          : [['lash', p.lashCd <= 0], ['charge', p.dashCd <= 0]];
-        let x1 = hx;
-        for (const [n, ready] of pw) { const t = (ready ? '● ' : '○ ') + n; s.fillStyle = ready ? COL.alien : 'rgba(150,200,90,0.4)'; s.fillText(t, x1, hy + hh + 13 * k); x1 += s.measureText(t).width + 6 * k; }
-      } else if (p.lockedQ > 0) {
-        s.fillStyle = `rgba(190,140,255,${Math.min(1, p.lockedQ)})`;
-        s.fillText('Q: LOCKED. This body is too weak. Mutate to unlock.', hx, hy + hh + 13 * k);
-      }
     } else {
       const exposed = game.exposure > 0.35;
       s.fillStyle = exposed ? '#ffb347' : 'rgba(150,200,90,0.7)';
@@ -113,7 +170,7 @@ const UI = {
     const obj = game.objective;
     if (obj) {
       if (obj.text !== this.objText) { this.objText = obj.text; this.objT = 0; }
-      const oyy = hy + hh + (game.form !== 'spore' ? 23 : 15) * k;
+      const oyy = hy + hh + 15 * k;
       s.font = font(6); s.textAlign = 'left'; s.textBaseline = 'top';
       const fresh = this.objT < 1.2 && Math.floor(this.objT * 6) % 2 === 0;
       s.fillStyle = fresh ? '#ffffff' : '#e8e2d0';
@@ -154,6 +211,7 @@ const UI = {
       s.strokeStyle = `rgba(${col},${pulse})`; s.fillStyle = `rgba(${col},${0.5 + 0.5 * pulse})`;
       s.lineWidth = Math.max(1, k * 1.2);
       s.shadowColor = `rgba(${col},0.8)`; s.shadowBlur = 6 * k;
+      if (m.kind === 'button') { this.drawBigButton(s, k, x, y, t, m.label); continue; }
       if (m.kind === 'down' || m.kind === 'up') {
         const d = m.kind === 'down' ? 1 : -1, ay = y - d * (10 * k) + d * bob;
         s.beginPath(); s.moveTo(x - 6 * k, ay - d * 6 * k); s.lineTo(x, ay); s.lineTo(x + 6 * k, ay - d * 6 * k); s.stroke();
@@ -217,19 +275,10 @@ const UI = {
       s.restore();
     }
 
-    // --- evolution card: KEPT / NEW (v0.5: "it felt like starting over after every mutation") ---
-    if (this.cardBox) {
-      const c = this.cardBox, a = Math.min(1, c.t * 4, (TUNE.keptCardTime - c.t) * 2);
-      s.save(); s.globalAlpha = Math.max(0, a);
-      const cw = 250 * k, ch = (20 + c.lines.length * 10) * k, cx0 = ox + (VW / 2) * k - cw / 2, cy0 = oy + 64 * k;
-      s.fillStyle = 'rgba(8,4,14,0.82)'; s.fillRect(cx0, cy0, cw, ch);
-      s.strokeStyle = 'rgba(190,140,255,0.8)'; s.lineWidth = Math.max(1, k); s.strokeRect(cx0, cy0, cw, ch);
-      s.textAlign = 'center'; s.textBaseline = 'top';
-      s.font = font(8); s.fillStyle = '#e6d6ff'; s.fillText(c.title, cx0 + cw / 2, cy0 + 5 * k);
-      s.font = font(6);
-      c.lines.forEach((ln, i) => { s.fillStyle = ln.startsWith('NEW') ? COL.alien : '#d8d0c0'; s.fillText(ln, cx0 + cw / 2, cy0 + (17 + i * 10) * k); });
-      s.restore();
-    }
+    // --- ability bar, bottom left (v0.5b, replaces the KEPT/NEW pop-up nobody could read) ---
+    // Every power this body has, with its key. A power that is NEW to this body (gold) or KEPT from the
+    // last one (purple) glows with a tag until you use it once. When the body changes, the bar flares.
+    if (game.form !== 'spore' && G.state !== 'mutate') this.drawAbilityBar(s, k, ox, oy, game, font);
 
     // --- radio / system log, bottom right ---
     s.save();

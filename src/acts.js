@@ -612,7 +612,6 @@ function mutateChoir(m, p, t, once) {
     if (t > 7.4) {
       G.state = 'play'; G.mut = null; FX.zoomTarget = 0;
       p.state = 'move'; p.inv = 0.5; p.hp = p.maxHp;
-      UI.card('CHOIR', ['NEW: Q unlocked. Tap Q = LASH, hold Q = SCREAM.', 'KEPT: CLING (SPACE at a wall) and SHADOW.', 'KEPT: take (E) and dodge (SHIFT).']);
       stoneLamp.mult = 0.25;
       Level.setDoor(Level.DOOR.ARCH_OUT, true);
       G.checkpoint = { x: C(290), hp: p.maxHp, face: 1, zone: 10, form: 'choir' };
@@ -669,7 +668,6 @@ function mutateAbom(m, p, t, once) {
     if (t > 7.2) {
       G.state = 'play'; G.mut = null; FX.zoomTarget = 0;
       p.state = 'move'; p.inv = 0.5; p.hp = p.maxHp;
-      UI.card('ABOMINATION', ['NEW: hold Q = CHARGE through anything.', 'KEPT: tap Q = LASH (4s cooldown). Lash lamps to make dark.', 'KEPT: CLING (SPACE at a wall), SHADOW, take (E), dodge (SHIFT).']);
       Level.setDoor(Level.DOOR.HANGAR, true);
       G.checkpoint = { x: C(440), hp: p.maxHp, face: 1, zone: 20, form: 'abom' };
       UI.radio('[CTRL] Theatre is dark. Theatre, respond- what is that NOISE-', 0.6);
@@ -928,9 +926,8 @@ function actsTutorial() {
     if (fighting && !f.dashed) { UI.say('CHARGE.', 'hold Q'); return; }
     if (near.filter(e => e.state === 'alert').length >= 2 && !f.slammed) { UI.say('SLAM.', 'hold RIGHT CLICK'); return; }
     if (f.launchOpen && !G.launch) {   // playtest: the last button wasn't clear. Always point at it and name the key.
-      const at = p.cx > C(606) && p.cx < C(612);
-      UI.mark(CC(609), 230, 'use', at ? 'E' : 'E HERE');
-      UI.say(at ? 'HOME. PRESS E.' : 'THE SHIP.', at ? 'E' : 'walk to the marker, then E'); return;
+      UI.mark(CC(609), 230, 'button', 'E');   // Omer 15.12: one big shiny button, no "press here" text
+      return;
     }
   }
   if (near.some(e => e.state === 'alert' && (e.weapon === 'rifle' || e.weapon === 'smg') && e.aim > 0.25) && !f.dodged) { UI.say('DODGE.', 'SHIFT'); return; }

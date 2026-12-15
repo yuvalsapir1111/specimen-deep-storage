@@ -78,5 +78,4 @@ const TUNE = {
   shadowDelay: 1.0,         // Shadow: in the dark, enemies need this many extra seconds to notice you
   clingClimb: 0.7,          // Cling: wall climb speed (px per frame) in the human forms
   lashCooldown: 4,          // Abomination keeps the Lash: tap Q (hold Q = charge)
-  keptCardTime: 4,          // seconds the KEPT card stays up after a mutation
 };

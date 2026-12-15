@@ -642,6 +642,10 @@ function updateHostPlay(dt) {
   if (p.state === 'dodge') G.flags.dodged = true;
   for (const e of G.enemies) e.update(dt, p, G);
   G.exposure = playerLight();   // v0.5: light is live in every form (was always 0 after the spore)
+  // one calm-moment tip the first time the body stands in the dark (replaces the old pop-up card)
+  if (!G.flags.darkTip && inDark() && !G.enemies.some(e => e.alive && e.state === 'alert') && !UI.instinct) {
+    G.flags.darkTip = true; UI.say('THE DARK HIDES YOU.', 'in the dark you hit harder and they notice you later');
+  }
   G.feedCd = Math.max(0, G.feedCd - dt);
   hostCombat();
   if (p.form === 'host' && !G.flags.cleared) updateHostTutorial(); else actsTutorial();
@@ -649,7 +653,6 @@ function updateHostPlay(dt) {
   updateActs(dt);
   if (!G.flags.hostIntro) {
     G.flags.hostIntro = true;
-    UI.card('YOU WEAR DR. HALE NOW', ['KEPT: CLING. SPACE at a wall, W / S to climb.', 'KEPT: SHADOW. In the dark they notice you 1s later.', 'Stay in the dark: +50% damage, and E takes the wounded.']);
     UI.radio('[CTRL] Hale, you are NOT cleared for Sector 4. Hale?', 2);
   }
   if (p.hp <= 0) {
