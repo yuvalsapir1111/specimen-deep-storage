@@ -1039,6 +1039,12 @@ function drawLaunchButton(c, cx, cy) {
   c.fillStyle = `rgba(255,200,180,${0.35 + 0.35 * p})`; c.fillRect(bx + 1, by + 1, bw - 2, 2);   // top highlight
   const g = ((t * 0.9) % 2.2) - 0.4;                                                          // glint every ~2s
   if (g >= 0 && g <= 1) { c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(bx + Math.round(g * (bw - 3)), by, 3, bh); }
+  // Omer 15.12: a big, obvious white line above it
+  c.font = 'bold 10px "Courier New", monospace'; c.textAlign = 'center'; c.textBaseline = 'bottom';
+  const tx = bx + bw / 2, ty = by - 14 + Math.round(Math.sin(t * 3) * 1.5);
+  c.fillStyle = 'rgba(0,0,0,0.75)'; c.fillText('PRESS HERE TO GO HOME', tx + 1, ty + 1);
+  c.shadowColor = 'rgba(255,255,255,0.8)'; c.shadowBlur = 4;
+  c.fillStyle = '#ffffff'; c.fillText('PRESS HERE TO GO HOME', tx, ty);
   c.restore();
 }
 
@@ -1077,6 +1083,9 @@ function drawActsGlow(c, cx, cy) {
     const h = c.createRadialGradient(bx, by, 2, bx, by, 26 + 8 * p);
     h.addColorStop(0, `rgba(255,70,50,${0.35 + 0.3 * p})`); h.addColorStop(1, 'rgba(255,70,50,0)');
     c.fillStyle = h; c.fillRect(bx - 40, by - 40, 80, 80);
+    // the same line on the light layer, so the room's darkness doesn't grey it out
+    c.font = 'bold 10px "Courier New", monospace'; c.textAlign = 'center'; c.textBaseline = 'bottom';
+    c.fillStyle = 'rgba(255,255,255,0.9)'; c.fillText('PRESS HERE TO GO HOME', bx - 0.5, 225 - cy + Math.round(Math.sin(t * 3) * 1.5));
   }
   const s = ACT.ship, x = s.x - cx, y = s.y - s.lift - cy;
   if (x > -300 && x < VW + 300 && y > -150) {
