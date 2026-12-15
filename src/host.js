@@ -113,9 +113,10 @@ class Host {
     if (this.state === 'locked' || this.state === 'feed') { this.vx *= 0.7; this.moveX(this.vx); this.moving = false; return; }
 
     const ix = (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0);
+    this.jHeld = Input.held('light') ? (this.jHeld || 0) + dt : 0;
     const canAct = this.state === 'move' || (this.state === 'attack' && this.atk.fired);
     // dodge cancels almost anything: a wind-up, a charge, a recovery
-    const canDodge = canAct || this.state === 'charge' || this.state === 'ihold' || (this.state === 'attack' && this.atk.t < this.atk.def.hit - 0.03);
+    const canDodge = canAct || this.state === 'charge' || this.state === 'press' || this.state === 'ihold' || (this.state === 'attack' && this.atk.t < this.atk.def.hit - 0.03);
     const tapDir = canDodge && this.dodgeCd <= 0 ? Input.takeDodgeTap() : 0;   // double-tap ← or → : dodge that way
     if (this.dodgeCd <= 0 && canDodge && (tapDir || Input.take('dodge'))) {
       this.state = 'dodge'; this.dodgeT = this.form === 'abom' ? 0.2 : 0.24; this.dodgeCd = 0.45; this.dodgeDir = tapDir || ix || this.face;
@@ -140,8 +141,16 @@ class Host {
         this.vx = approach(this.vx, ix * this.spd, 0.25);
         if (ix) this.face = ix;
         this.armAng = lerp(this.armAng, Math.sin(this.walk * 0.5) * 0.25 * (this.moving ? 1 : 0) + 0.1, 0.2);
-        if (Input.take('light')) this.startAttack('l1');
-        else if (Input.hit('heavy')) { this.state = 'charge'; this.charge = 0; Sfx.play('charge'); }
+        if (Input.take('light')) this.startPress();
+        break;
+      }
+      // J went down: a tap is a normal attack, a hold turns into the charged heavy
+      case 'press': {
+        this.pressT += dt;
+        this.vx = approach(this.vx, ix * this.spd * 0.6, 0.25);
+        if (ix) this.face = ix;
+        if (!Input.held('light')) this.startAttack('l1');
+        else if (this.pressT >= TUNE.holdForHeavy) { this.state = 'charge'; this.charge = this.pressT; Sfx.play('charge'); }
         break;
       }
       case 'charge': {
@@ -161,8 +170,8 @@ class Host {
         const a = this.atk, d = a.def;
         a.t += dt;
         if (d.next && a.t > d.hit * 0.25 && Input.take('light')) this.queued = true;
-        if (a.fired && !d.next && a.t > d.hit + 0.12 && Input.take('light')) { this.startAttack('l1'); break; }
-        if (a.fired && a.t > d.hit + 0.1 && Input.hit('heavy')) { this.state = 'charge'; this.charge = 0; this.atk = null; Sfx.play('charge'); break; }
+        if (a.fired && !d.next && a.t > d.hit + 0.12 && Input.take('light')) { this.startPress(); break; }
+        if (a.fired && a.t > d.hit + 0.1 && this.jHeld >= TUNE.holdForHeavy) { this.state = 'charge'; this.charge = 0; this.atk = null; Sfx.play('charge'); break; }
         // arm animation: wind-up, strike, recover
         if (a.t < d.hit) this.armAng = lerp(d.a[0], d.a[1], easeOut(a.t / d.hit));
         else if (a.t < d.hit + 0.05) this.armAng = lerp(d.a[1], d.a[2], (a.t - d.hit) / 0.05);
@@ -280,8 +289,10 @@ class Host {
       if (iy < 0) { this.vy = -2.6; this.moveX(dir * 3); }   // reached the top: haul up over the edge
       this.state = 'move'; return;
     }
-    if (Input.take('light')) { this.state = 'move'; this.startAttack('l1'); }
+    if (Input.take('light')) { this.state = 'move'; this.startPress(); }
   }
+
+  startPress() { this.state = 'press'; this.pressT = 0; }
 
   startDash() {
     this.state = 'dash'; this.dashT = 0.42; this.dashCd = 1.3; this.dashHit = new Set();

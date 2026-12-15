@@ -346,9 +346,9 @@ function respawn() {
 // Host tutorial. Situational prompts take priority over the fixed steps.
 const TUT_HOST = [
   { text: 'WALK.', hint: 'A / D', done: p => p.cx > 160 * 16 },
-  { text: 'STRIKE.', hint: 'CLICK', done: () => (G.flags.kills || 0) >= 1 },
-  { text: 'TEAR.', hint: 'CLICK CLICK CLICK', when: () => G.enemies.some(e => e.state === 'alert' && e.zone > 1), done: () => G.flags.combo3 },
-  { text: 'CRUSH.', hint: 'hold RIGHT CLICK', when: () => G.enemies.some(e => e.state === 'alert' && e.zone > 1), done: () => G.flags.heavy },
+  { text: 'STRIKE.', hint: 'J', done: () => (G.flags.kills || 0) >= 1 },
+  { text: 'TEAR.', hint: 'J J J', when: () => G.enemies.some(e => e.state === 'alert' && e.zone > 1), done: () => G.flags.combo3 },
+  { text: 'CRUSH.', hint: 'hold J', when: () => G.enemies.some(e => e.state === 'alert' && e.zone > 1), done: () => G.flags.heavy },
   { text: 'DEEPER.', hint: '', when: p => p.cx > 206 * 16, done: () => G.flags.ambush },
 ];
 
@@ -908,7 +908,7 @@ function drawTitleText() {
   s.fillText('D E E P   S T O R A G E', cx, OY + 152 * k);
   s.fillStyle = '#6d7663'; s.font = `${Math.round(7 * k)}px "Courier New", monospace`;
   s.fillText('MOVE  W A S D    ·    SPACE  leap    ·    E  pounce / take / feed', cx, OY + 250 * k);
-  s.fillText('LEFT CLICK  attack    ·    RIGHT CLICK  heavy (hold)    ·    SHIFT  dodge    ·    Q  special', cx, OY + 262 * k);
+  s.fillText('J  attack (hold J = heavy)    ·    SHIFT  dodge    ·    Q  special', cx, OY + 262 * k);
   s.fillText(`prototype ${TUNE.version} - the full escape, about 15 minutes`, cx, OY + 340 * k);
   if (Math.floor(G.time * 2) % 2 === 0) {
     s.fillStyle = '#d8e0c0'; s.font = `bold ${Math.round(9 * k)}px "Courier New", monospace`;

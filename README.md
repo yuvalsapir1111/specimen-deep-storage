@@ -13,8 +13,8 @@ Made by Yuval at OYO Studios.
 | Move / climb | W A S D (arrow keys also work) |
 | Leap / drop (spore), cling to a wall (every form) | Space (then W / S to climb) |
 | Pounce / take / feed | E |
-| Attack | Left click |
-| Heavy attack (hold to crush) | Right click |
+| Attack | J |
+| Heavy attack (hold to crush) | hold J |
 | Dodge | Shift |
 | Special (mutant forms only): tap = lash, hold = scream (Choir) or charge (Abomination) | Q (W + Q lashes a light) |
 | Show all controls for your current body | hold Tab |

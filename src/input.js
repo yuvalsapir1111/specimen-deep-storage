@@ -1,5 +1,5 @@
 'use strict';
-// Keyboard + mouse input. "hit" = pressed since the last simulation step.
+// Keyboard input (no mouse). "hit" = pressed since the last simulation step.
 // "take" = pressed within the last few steps (a short buffer so a press made during an animation isn't lost),
 // and consumes the press.
 const Input = (() => {
@@ -8,10 +8,11 @@ const Input = (() => {
     left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
     up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'],
     // v0.4 layout (playtests: the old 4-cluster layout confused every tester):
-    //   WASD move, Space leap, left click light, right click heavy, Shift dodge, E take/feed, Q special.
-    // J / K / H / L stay as silent aliases for anyone used to them, but no prompt shows them any more.
+    //   WASD move, Space leap, J attack (hold J = heavy), Shift dodge, E take/feed, Q special. Keyboard only (Omer, 15.12).
+    // H / L stay as silent aliases for Q / E.
     jump: ['Space'], hunt: ['KeyE', 'KeyL'], restart: ['KeyR'], controls: ['Tab'],
-    light: ['Mouse0', 'KeyJ'], heavy: ['Mouse2', 'KeyK'], dodge: ['ShiftLeft', 'ShiftRight'], ability: ['KeyQ', 'KeyH'],
+    light: ['KeyJ'], heavy: ['KeyJ'],   // v0.6 (Omer): keyboard only. Tap J = attack, hold J = heavy
+    dodge: ['ShiftLeft', 'ShiftRight'], ability: ['KeyQ', 'KeyH'],
   };
   const BUFFER = 9; // steps (0.15s)
   // double-tap a direction to dodge that way: second press within TAP steps of the first
@@ -37,8 +38,6 @@ const Input = (() => {
     press(e.code);
   });
   addEventListener('keyup', e => down.delete(e.code));
-  addEventListener('mousedown', e => { if (e.button === 0 || e.button === 2) { e.preventDefault(); press('Mouse' + e.button); } });
-  addEventListener('mouseup', e => down.delete('Mouse' + e.button));
   addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('blur', () => down.clear());
   return {

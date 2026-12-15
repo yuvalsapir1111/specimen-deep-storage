@@ -24,7 +24,7 @@ const UI = {
   hintActions(hint) {
     if (!hint) return [];
     const h = ' ' + hint.toUpperCase() + ' ', out = [];
-    if (/RIGHT CLICK/.test(h)) out.push('heavy'); else if (/CLICK/.test(h)) out.push('light');
+    if (/[^A-Z]J[^A-Z]/.test(h)) out.push('light');
     if (/SHIFT/.test(h)) out.push('dodge');
     if (/[^A-Z]Q[^A-Z]/.test(h)) out.push('ability');
     if (/[^A-Z]E[^A-Z]/.test(h)) out.push('hunt');
@@ -92,7 +92,7 @@ const UI = {
   // Hold TAB: every control for the body you're in. NEW (gold) / KEPT (purple) tags until used once.
   drawControls(s, k, ox, oy, game, font) {
     const p = game.player, f = G.flags;
-    const rows = [['W A S D', 'move'], ['LEFT CLICK', 'attack'], ['hold RIGHT CLICK', 'heavy']];
+    const rows = [['W A S D', 'move'], ['J', 'attack'], ['hold J', 'heavy']];
     if (game.form === 'spore') rows.push(['SPACE', 'leap / drop'], ['E', 'pounce on a human']);
     else for (const [key, name, tag, flag] of this.ABILITIES[game.form]) {
       const label = { climb: 'cling to a wall (W / S to climb)', dodge: 'dodge', take: 'take / feed (hold)', lash: game.form === 'abom' ? 'lash (W + Q: lash a light)' : 'lash (W + Q: lash a light)', scream: 'scream', charge: 'charge through anything', locked: 'special: LOCKED, mutate first' }[name] || name;

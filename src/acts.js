@@ -895,13 +895,13 @@ function actsTutorial() {
   // --- the options: point them out once each, when they'd actually help ---
   if (b && !b.broken && !b.dead && b.state !== 'enter') {
     const can = ACT.cans.filter(c => c.alive && c.zone === 21).sort((u, v) => Math.abs(u.x - b.x) - Math.abs(v.x - b.x))[0];
-    if (can && !f.bossBlast) { const close = Math.abs(can.x - b.x) < 100; UI.mark(can.x, can.y - 12, 'use', close ? 'NOW' : 'BOOM'); UI.say(close ? 'NOW. THE TANK.' : 'LURE IT TO THE TANK.', close ? 'CLICK' : ''); return; }
+    if (can && !f.bossBlast) { const close = Math.abs(can.x - b.x) < 100; UI.mark(can.x, can.y - 12, 'use', close ? 'NOW' : 'BOOM'); UI.say(close ? 'NOW. THE TANK.' : 'LURE IT TO THE TANK.', close ? 'J' : ''); return; }
   }
   const unaware = near.filter(e => ['idle', 'patrol', 'suspicious'].includes(e.state));
   const can = ACT.cans.find(c => c.alive && !c.flying && Math.abs(c.x - p.cx) < 170 && near.some(e => Math.abs(e.x - c.x) < 70));
-  if (can && !f.canUsed) { UI.mark(can.x, can.y - 12, 'use', 'BOOM'); UI.say('THE TANK.', p.form === 'choir' ? 'Q or CLICK' : 'CLICK'); return; }
+  if (can && !f.canUsed) { UI.mark(can.x, can.y - 12, 'use', 'BOOM'); UI.say('THE TANK.', p.form === 'choir' ? 'Q or J' : 'J'); return; }
   const panel = ACT.alarms.find(a => !a.used && Math.abs(a.x - p.cx) < 150 && G.enemies.some(e => e.alive && e.kind === 'tech' && e.zone === a.zone));
-  if (panel && !f.wrecked) { UI.mark(panel.x, 232, 'use', 'ALARM'); UI.say('SMASH THE ALARM.', 'CLICK'); return; }
+  if (panel && !f.wrecked) { UI.mark(panel.x, 232, 'use', 'ALARM'); UI.say('SMASH THE ALARM.', 'J'); return; }
   const unawareFar = G.enemies.find(e => e.active && ['idle', 'patrol', 'suspicious'].includes(e.state) && Math.abs(e.x - p.cx) < 420);
   if (p.form === 'choir' && unawareFar && !f.lampBroken) {
     const toward = Math.sign(unawareFar.x - p.cx) || p.face;
@@ -918,13 +918,13 @@ function actsTutorial() {
     if (near.some(e => e.weapon === 'shield' && e.state === 'alert') && !f.ripped) { UI.say('LASH.', 'Q'); return; }
     if (near.filter(e => e.state === 'alert' && Math.abs(e.x - p.cx) < 150).length >= 3 && !f.screamed && p.screamCd <= 0) { UI.say('SCREAM.', 'hold Q'); return; }
     const fan = ACT.fan;
-    if (!f.fanKill && Math.abs(p.cx - fan.x) < 140 && near.some(e => Math.sign(e.x - p.cx) === Math.sign(fan.x - p.cx) && Math.abs(e.x - p.cx) < Math.abs(fan.x - p.cx) + 10)) { UI.say('THE FAN.', 'RIGHT CLICK'); return; }
+    if (!f.fanKill && Math.abs(p.cx - fan.x) < 140 && near.some(e => Math.sign(e.x - p.cx) === Math.sign(fan.x - p.cx) && Math.abs(e.x - p.cx) < Math.abs(fan.x - p.cx) + 10)) { UI.say('THE FAN.', 'hold J'); return; }
   }
   if (near.some(e => e.flameWind > 0 || e.flameT > 0) && !f.dodged) { UI.say('FIRE.', 'SHIFT'); return; }
   if (p.form === 'abom') {
     if (b && !b.broken && !b.dead && b.state !== 'enter') { UI.say(f.bossPhase2 ? 'FINISH IT.' : 'BEHIND IT.', ''); return; }
     if (fighting && !f.dashed) { UI.say('CHARGE.', 'hold Q'); return; }
-    if (near.filter(e => e.state === 'alert').length >= 2 && !f.slammed) { UI.say('SLAM.', 'hold RIGHT CLICK'); return; }
+    if (near.filter(e => e.state === 'alert').length >= 2 && !f.slammed) { UI.say('SLAM.', 'hold J'); return; }
     if (f.launchOpen && !G.launch) {   // playtest: the last button wasn't clear. Always point at it and name the key.
       return;   // Omer 15.12: no marker or text here; the console's red button itself glows (drawLaunchButton)
     }

@@ -53,7 +53,8 @@ const TUNE = {
   maxParticles: 700,        // oldest particles are dropped past this
   maxLightFlashes: 14,
   // Controls
-  doubleTapDodge: false,    // double-tapping A/D used to dodge by accident; Shift dodges now
+  doubleTapDodge: false,
+  holdForHeavy: 0.2,        // hold J this long (s) and the attack becomes a charged heavy    // double-tapping A/D used to dodge by accident; Shift dodges now
   // Prompts
   promptHold: 3.2,          // seconds a prompt stays up before the next one may replace it
 
