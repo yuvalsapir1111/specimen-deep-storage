@@ -12,16 +12,30 @@ const grain = makeCanvas(160, 160);
   g.putImageData(img, 0, 0);
 }
 
-let K = 1, OX = 0, OY = 0, scanPattern = null;
+let K = 1, OX = 0, OY = 0, scanPattern = null, grainPattern = null, vignette = null;
 function resize() {
   const dpr = window.devicePixelRatio || 1;
-  screen.width = Math.floor(innerWidth * dpr); screen.height = Math.floor(innerHeight * dpr);
+  // Backing resolution is capped (TUNE.maxRenderScale): a 4K or high-DPI screen used to render every
+  // full-screen layer at up to 3840x2160 each frame, which is what made the game lag on some laptops.
+  // The browser scales the capped canvas up to the window.
+  let bw = innerWidth * dpr, bh = innerHeight * dpr;
+  const full = Math.min(bw / VW, bh / VH);
+  if (full > TUNE.maxRenderScale) { const s = TUNE.maxRenderScale / full; bw *= s; bh *= s; }
+  screen.width = Math.floor(bw); screen.height = Math.floor(bh);
   screen.style.width = innerWidth + 'px'; screen.style.height = innerHeight + 'px';
   K = Math.min(screen.width / VW, screen.height / VH);
   OX = (screen.width - VW * K) / 2; OY = (screen.height - VH * K) / 2;
   const sp = makeCanvas(1, Math.max(2, Math.round(K)));
   const g = sp.getContext('2d'); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 0, 1, 1);
   scanPattern = sctx.createPattern(sp, 'repeat');
+  grainPattern = sctx.createPattern(grain, 'repeat');
+  // vignette baked once per resize instead of a new gradient every frame
+  vignette = makeCanvas(screen.width, screen.height);
+  const vc = vignette.getContext('2d');
+  const cxs = OX + VW * K / 2, cys = OY + VH * K / 2;
+  const vg = vc.createRadialGradient(cxs, cys, VH * K * 0.35, cxs, cys, VW * K * 0.62);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.75)');
+  vc.fillStyle = vg; vc.fillRect(OX, OY, VW * K, VH * K);
 }
 addEventListener('resize', resize);
 
@@ -30,7 +44,7 @@ const START = { x: 6 * TILE, y: 288 - 12 };
 const G = {
   state: 'title', time: 0, camX: 0, camY: 0, player: new Player(START.x, START.y),
   enemies: [], checkpoint: { ...START }, flags: {}, seq: null, deadT: 0, endT: 0,
-  exposure: 0, hunt: null, tutIndex: 0, lastAlarm: -99, form: 'spore', exec: null, feed: null, boss: null, mut: null, launch: null,
+  exposure: 0, feedCd: 0, feedsByZone: {}, hunt: null, tutIndex: 0, lastAlarm: -99, form: 'spore', exec: null, feed: null, boss: null, mut: null, launch: null,
 
   onSuspicious(e) {
     if (!this.flags.warned) { this.flags.warned = true; }
@@ -56,6 +70,8 @@ const G = {
   onKill(e, opts) {
     if (this.form === 'spore') return;
     this.flags.kills = (this.flags.kills || 0) + 1;
+    // v0.6 Bloodlust: the Abomination heals a little with every kill, so the hangar chaos rewards going in
+    if (this.form === 'abom' && !e.temp0) this.player.hp = Math.min(this.player.maxHp, this.player.hp + TUNE.abomKillHeal);
     for (const o of this.enemies) {
       if (o === e || !o.active) continue;
       if (e.cmdr && o.kind === 'spec') { o.fear += 0.9; continue; }
@@ -118,7 +134,7 @@ function hostCombat() {
     if (!e.active || !p.strikeHits(e)) continue;
     a.hitList.add(e);
     const ambush = ['patrol', 'idle', 'suspicious'].includes(e.state);
-    const dmg = heavy ? Math.round(d.dmg - 1 + a.power * 3) : d.dmg;
+    const dmg = Math.round((heavy ? Math.round(d.dmg - 1 + a.power * 3) : d.dmg) * (inDark() ? TUNE.darkDamageMult : 1));
     const force = d.force * (heavy ? 0.5 + a.power * 0.7 : 1);
     const decap = ambush || ((a.name === 'l3' || heavy || abom) && Math.random() < (d.decap || 0));
     const killed = e.takeHit(dmg, p.face, force, { decap, ambush, heavy, unblockable: abom }, G);
@@ -148,7 +164,22 @@ function hostCombat() {
 }
 
 function executable(e) {
-  return e.active && (e.hp <= 2 || e.broken > 0 || e.cower || ['patrol', 'idle', 'suspicious'].includes(e.state));
+  return e.active && (e.hp <= 2 || e.broken > 0 || e.cower || ['patrol', 'idle', 'suspicious'].includes(e.state) ||
+    (inDark() && e.hp <= Math.ceil(e.hp0 * TUNE.darkTakeHpShare)));   // in the dark you can take a wounded one mid-fight
+}
+// v0.5: light counts in every form.
+function inDark() { return G.form !== 'spore' && G.exposure < TUNE.darkLevel; }
+function playerLight() {
+  const p = G.player;
+  let lit = Math.max(Level.lightAt(p.cx, p.y + 6), Level.lightAt(p.cx, p.cy));
+  for (const e of G.enemies) if (e.active && e.inCone(p.cx, p.cy)) lit = 1;
+  return lit;
+}
+// Feeding cap: a cooldown after each meal, and at most N meals per area.
+function feedBlock(corpse) {
+  if (G.feedCd > 0) return 'cooldown';
+  if ((G.feedsByZone[corpse.zone] || 0) >= TUNE.maxFeedsPerZone) return 'zone';
+  return null;
 }
 function inReach(e, r = 30) {
   const p = G.player, f = (e.x - p.cx) * p.face;
@@ -168,6 +199,11 @@ function tryGrab() {
     return;
   }
   const corpse = G.enemies.find(e => !e.alive && e.fresh && !e.devoured && e.state === 'dead' && Math.abs(e.x + e.deadDir * 18 - p.cx) < 42);
+  if (corpse && feedBlock(corpse)) {
+    const why = feedBlock(corpse);
+    UI.say('SATED.', why === 'cooldown' ? `wait ${Math.ceil(G.feedCd)}s` : 'nothing more to gain here');
+    corpse.devoured = why === 'zone'; return;
+  }
   if (corpse) { p.state = 'feed'; G.feed = { e: corpse, t: 0, beat: 0 }; p.face = Math.sign(corpse.x + corpse.deadDir * 18 - p.cx) || p.face; }
 }
 
@@ -186,7 +222,9 @@ function updateFeed(dt) {
   if (f.t >= (p.form === 'abom' ? 0.6 : 1.0)) {
     Sfx.play('feed'); FX.stop(0.08);
     f.e.devoured = true;
-    p.hp = Math.min(p.maxHp, p.hp + (p.form === 'host' ? 2 : 3));
+    p.hp = Math.min(p.maxHp, p.hp + (p.form === 'host' ? TUNE.heal.feedHost : TUNE.heal.feedLater));
+    G.feedCd = TUNE.feedCooldown;
+    G.feedsByZone[f.e.zone] = (G.feedsByZone[f.e.zone] || 0) + 1;
     FX.flash(p.cx, p.cy, 60, 0.5, COL.alienRGB, 0.3);
     G.flags.fed = true;
     p.state = 'move'; G.feed = null;
@@ -228,7 +266,7 @@ function updateExec(dt) {
       FX.splat(e.x - p.face * 4, e.y - 44, -p.face, 1.4);
       e.headless = true;
       e.state = 'held';
-      p.hp = Math.min(p.maxHp, p.hp + 3);
+      p.hp = Math.min(p.maxHp, p.hp + TUNE.heal.exec);
       G.flags.exec = true;
       G.onKill(e, { exec: true });
     });
@@ -278,16 +316,14 @@ function newGame() {
   G.form = 'spore';
   G.player = new Player(START.x, START.y);
   G.checkpoint = { ...START };
-  G.flags = {}; G.tutIndex = 0; G.seq = null; G.exec = null; G.feed = null; G.time = 0; G.mut = null; G.launch = null;
+  G.flags = {}; G.feedCd = 0; G.feedsByZone = {}; G.tutIndex = 0; G.seq = null; G.exec = null; G.feed = null; G.time = 0; G.mut = null; G.launch = null;
   G.camX = 0; G.camY = 0; G.lastAlarm = -99;
-  UI.radio('SECTOR 1: CONTAINMENT BREACH.', 1.2);
-  UI.radio('SPORE SAMPLE UNACCOUNTED FOR.', 2.2);
 }
 
 function respawn() {
   const p = G.player, f = G.flags;
   FX.parts = FX.parts.filter(q => q.kind === 'head'); FX.red = 0; FX.zoomTarget = 0; FX.emitters.length = 0;
-  G.state = 'play';
+  G.state = 'play'; G.feedCd = 0;
   if (G.form !== 'spore' && (G.checkpoint.zone || 2) >= 4) {
     p.reset(G.checkpoint.x, 288, G.checkpoint.hp); p.face = G.checkpoint.face;
     respawnActs(G.checkpoint);
@@ -311,10 +347,10 @@ function respawn() {
 
 // Host tutorial. Situational prompts take priority over the fixed steps.
 const TUT_HOST = [
-  { text: 'WALK.', hint: 'A D', done: p => p.cx > 160 * 16 },
+  { text: 'WALK.', hint: 'A / D', done: p => p.cx > 160 * 16 },
   { text: 'STRIKE.', hint: 'J', done: () => (G.flags.kills || 0) >= 1 },
   { text: 'TEAR.', hint: 'J J J', when: () => G.enemies.some(e => e.state === 'alert' && e.zone > 1), done: () => G.flags.combo3 },
-  { text: 'CRUSH.', hint: 'hold K', when: () => G.enemies.some(e => e.state === 'alert' && e.zone > 1), done: () => G.flags.heavy },
+  { text: 'CRUSH.', hint: 'hold J', when: () => G.enemies.some(e => e.state === 'alert' && e.zone > 1), done: () => G.flags.heavy },
   { text: 'DEEPER.', hint: '', when: p => p.cx > 206 * 16, done: () => G.flags.ambush },
 ];
 
@@ -325,7 +361,7 @@ function updateHostTutorial() {
   const fighting = near.some(e => e.state === 'alert');
   const victim = near.find(e => inReach(e, 34) && executable(e) && e.state !== 'patrol' && e.state !== 'idle');
   if (victim && !f.exec) { UI.say('TAKE IT.', 'E'); return; }
-  if (near.some(e => e.state === 'alert' && e.weapon === 'rifle' && e.aim > 0.25) && !f.dodged) { UI.say('DODGE.', 'TAP ← ← or → →'); return; }
+  if (near.some(e => e.state === 'alert' && e.weapon === 'rifle' && e.aim > 0.25) && !f.dodged) { UI.say('DODGE.', 'SHIFT'); return; }
   const corpse = G.enemies.find(e => !e.alive && e.fresh && !e.devoured && Math.abs(e.x + e.deadDir * 18 - p.cx) < 60);
   if (corpse && p.hp < p.maxHp && !fighting && !f.fed) { UI.say('FEED.', 'hold E'); return; }
   if (f.ambush && !f.squadGo) { UI.say('THEY KNOW.', ''); return; }
@@ -368,11 +404,11 @@ function updateTutorial() {
 
   // --- the cell ---
   if (inCell) {
-    if (Math.abs(p.x - START.x) < 30 && p.state === 'floor') { UI.say('CRAWL.', '← →'); return; }
+    if (Math.abs(p.x - START.x) < 30 && p.state === 'floor') { UI.say('CRAWL.', 'A / D'); return; }
     UI.mark(14 * TILE + 4, 96, 'go', 'OUT');
-    if (p.state === 'floor') UI.say('CLIMB.', 'walk into a wall, UP');
-    else if (p.state === 'wall') UI.say('UP.', 'UP');
-    else UI.say('ALONG THE CEILING.', '← →');
+    if (p.state === 'floor') UI.say('CLIMB.', 'walk into a wall, W');
+    else if (p.state === 'wall') UI.say('UP.', 'W');
+    else UI.say('ALONG THE CEILING.', 'A / D');
     return;
   }
 
@@ -390,13 +426,13 @@ function updateTutorial() {
     const vx = VENT_X(93);
     UI.mark(vx, 166, 'up', 'W');
     if (p.state === 'floor' && Math.abs(p.cx - vx) > 20) { UI.say('TOO LOW.', 'climb a wall back up'); return; }
-    if (Math.abs(p.cx - vx) < 20) { UI.say('UP.', 'UP'); return; }
+    if (Math.abs(p.cx - vx) < 20) { UI.say('UP.', 'W'); return; }
     if (G.exposure > 0.35) { UI.say('TOO BRIGHT.', 'back into the dark'); return; }
     // the next lamp on the way: if it's lit, wait for it to flicker out
     const dir = Math.sign(vx - p.cx);
     const lamp = Level.lamps.find(l => l.kind === 'ceil' && l.on && l.i > 0.2 && (l.x - p.cx) * dir > 0 && Math.abs(l.x - p.cx) < 110);
     if (lamp && lamp.flicker > 0.2) { UI.mark(lamp.x, lamp.y + 6, 'danger'); UI.say('WAIT FOR DARK.', 'it flickers'); return; }
-    UI.say(p.perch > 0.5 ? 'GO.' : 'THE CEILING IS SAFE.', '← →');
+    UI.say(p.perch > 0.5 ? 'GO.' : 'THE CEILING IS SAFE.', 'A / D');
     return;
   }
 
@@ -412,7 +448,7 @@ function updateTutorial() {
   const hale = G.enemies.find(e => e.name === 'Hale' && e.alive);
   if (hale && p.cx > 118 * TILE) {
     if (p.state === 'ceil') { UI.mark(hale.x, hale.eyeY, 'use', 'HER'); UI.say(p.perch > 0.5 ? 'WAIT FOR HER.' : 'BE STILL.', ''); return; }
-    UI.mark(VENT_X(134), 166, 'up', 'W'); UI.say('TOO LOW.', 'UP under the vent');
+    UI.mark(VENT_X(134), 166, 'up', 'W'); UI.say('TOO LOW.', 'W under the vent');
     return;
   }
   UI.clear();
@@ -605,8 +641,13 @@ function updateHostPlay(dt) {
   p.update(dt);
   if (p.state === 'dodge') G.flags.dodged = true;
   for (const e of G.enemies) e.update(dt, p, G);
+  G.exposure = playerLight();   // v0.5: light is live in every form (was always 0 after the spore)
+  // one calm-moment tip the first time the body stands in the dark (replaces the old pop-up card)
+  if (!G.flags.darkTip && inDark() && !G.enemies.some(e => e.alive && e.state === 'alert') && !UI.instinct) {
+    G.flags.darkTip = true; UI.say('THE DARK HIDES YOU.', 'in the dark you hit harder and they notice you later');
+  }
+  G.feedCd = Math.max(0, G.feedCd - dt);
   hostCombat();
-  G.exposure = 0;
   if (p.form === 'host' && !G.flags.cleared) updateHostTutorial(); else actsTutorial();
   updateAmbush(dt);
   updateActs(dt);
@@ -621,6 +662,26 @@ function updateHostPlay(dt) {
     FX.shake(0.8); FX.stop(0.25); Sfx.play('screech'); Sfx.play('hitHeavy');
     p.visible = false; UI.clear();
   }
+}
+
+// What to do next, shown under the HP bar in every form. why = one dim line the first time it appears.
+function currentObjective() {
+  const p = G.player, f = G.flags, R = Level.REG;
+  if (G.form === 'spore') {
+    if (p.x < R.cell.x1 && p.y > R.cell.y0) return { text: 'GET OUT OF THE CAGE', why: 'They cut you open at dawn.' };
+    return { text: 'REACH THE LAB. TAKE OVER A HUMAN (E)', why: 'A spore is too weak. Wear a body.' };
+  }
+  if (G.form === 'host') {
+    if (!f.cleared) return { text: 'BREAK OUT OF THE SECURITY WING', why: 'They sealed the doors behind you.' };
+    if (!ACT.stone.taken) return { text: f.archEnter ? 'TAKE THE CHOIR STONE (E)' : 'FIND THE XENO-ARCHIVE', why: 'Something in there is calling you.' };
+  }
+  if (G.form === 'choir' || (G.form === 'host' && ACT.stone.taken)) {
+    if (!f.surgEnter) return { text: 'CROSS THE CONTAINMENT WING', why: 'The Hollow Heart is in the surgical theatre.' };
+    return { text: 'TAKE THE HOLLOW HEART (E)', why: 'It will finish what the Stone started.' };
+  }
+  if (G.boss && !G.boss.dead) return { text: 'KILL THE JUGGERNAUT', why: 'It guards the launch bay.' };
+  if (f.launchOpen) return { text: 'GET IN THE SHIP (E)', why: 'It can take you home.' };
+  return { text: 'CROSS HANGAR 2', why: 'There is a ship at the far end.' };
 }
 
 function updateCamera() {
@@ -805,10 +866,11 @@ function present() {
   else if (G.state === 'mutate') { fx = G.player.cx - G.camX; fy = G.player.cy - 10 - G.camY; }
   const sx = clamp(fx - sw / 2, 0, VW - sw), sy = clamp(fy - sh / 2, 0, VH - sh);
   sctx.drawImage(view, sx, sy, sw, sh, OX, OY, VW * K, VH * K);
-  if (FX.ca > 0.02) {
+  const ca = FX.ca * TUNE.caScale;
+  if (ca > 0.02) {
     sctx.globalCompositeOperation = 'lighter';
-    sctx.globalAlpha = 0.22 * Math.min(1, FX.ca);
-    const o = 3 * K * Math.min(1, FX.ca);
+    sctx.globalAlpha = 0.22 * Math.min(1, ca);
+    const o = 3 * K * Math.min(1, ca);
     sctx.drawImage(view, sx, sy, sw, sh, OX + o, OY, VW * K, VH * K);
     sctx.drawImage(view, sx, sy, sw, sh, OX - o, OY + o * 0.3, VW * K, VH * K);
     sctx.globalAlpha = 1; sctx.globalCompositeOperation = 'source-over';
@@ -817,30 +879,28 @@ function present() {
   sctx.globalAlpha = 0.05;
   const gx = Math.random() * 160, gy = Math.random() * 160;
   sctx.save(); sctx.translate(-gx, -gy);
-  sctx.fillStyle = sctx.createPattern(grain, 'repeat');
+  sctx.fillStyle = grainPattern;
   sctx.fillRect(OX + gx, OY + gy, VW * K, VH * K);
   sctx.restore();
   sctx.globalAlpha = 1;
   sctx.fillStyle = scanPattern; sctx.fillRect(OX, OY, VW * K, VH * K);
-  const cxs = OX + VW * K / 2, cys = OY + VH * K / 2;
-  const vg = sctx.createRadialGradient(cxs, cys, VH * K * 0.35, cxs, cys, VW * K * 0.62);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.75)');
-  sctx.fillStyle = vg; sctx.fillRect(OX, OY, VW * K, VH * K);
+  sctx.drawImage(vignette, 0, 0);
   // letterbox bars during the sequence
   if (G.state === 'seq' || G.state === 'mutate' || G.state === 'launch') {
     const st = G.seq ? G.seq.t : G.mut ? G.mut.t : G.launch ? G.launch.t : 1;
     const b = Math.min(1, st * 2) * 28 * K;
     sctx.fillStyle = '#000'; sctx.fillRect(OX, OY, VW * K, b); sctx.fillRect(OX, OY + VH * K - b, VW * K, b);
   }
-  if (FX.red > 0) { sctx.fillStyle = `rgba(150,0,0,${FX.red * 0.5})`; sctx.fillRect(OX, OY, VW * K, VH * K); }
-  const wa = Math.max(FX.white * 0.6, Math.min(1, FX.blind));
+  const red = Math.min(0.5, FX.red) * TUNE.redScale;
+  if (red > 0) { sctx.fillStyle = `rgba(150,0,0,${red * 0.5})`; sctx.fillRect(OX, OY, VW * K, VH * K); }
+  const wa = Math.max(FX.white * 0.6 * TUNE.flashScale, Math.min(1, FX.blind));
   if (wa > 0) { sctx.fillStyle = `rgba(255,255,255,${wa})`; sctx.fillRect(OX, OY, VW * K, VH * K); }
 }
 
 function drawTitleText() {
   const s = sctx, k = K, cx = OX + VW * K / 2;
   s.save(); s.textAlign = 'center'; s.textBaseline = 'middle';
-  const flick = Math.random() < 0.06 ? 0.3 : 1;
+  const flick = Math.random() < 0.015 ? 0.5 : 1;   // was 6% at 0.3: too much flashing
   s.globalAlpha = flick;
   s.shadowColor = `rgba(${COL.alienRGB},0.9)`; s.shadowBlur = 18 * k;
   s.fillStyle = COL.alien; s.font = `bold ${Math.round(46 * k)}px "Courier New", monospace`;
@@ -849,10 +909,9 @@ function drawTitleText() {
   s.fillStyle = '#9aa58a'; s.font = `bold ${Math.round(10 * k)}px "Courier New", monospace`;
   s.fillText('D E E P   S T O R A G E', cx, OY + 152 * k);
   s.fillStyle = '#6d7663'; s.font = `${Math.round(7 * k)}px "Courier New", monospace`;
-  s.fillText('SPORE:  ← → crawl  ·  ↑ ↓ climb / vents  ·  SPACE leap / drop  ·  E pounce', cx, OY + 250 * k);
-  s.fillText('BODY:  ← → move  ·  J light  ·  K heavy (hold to crush)  ·  tap ←← / →→ dodge  ·  E take / hold E feed', cx, OY + 262 * k);
-  s.fillText('LATER:  H special (lash / charge)  ·  hold H scream  ·  ↑ + H lash a light', cx, OY + 274 * k);
-  s.fillText('prototype v0.3 - the full escape, about 15 minutes', cx, OY + 340 * k);
+  s.fillText('MOVE  W A S D    ·    SPACE  leap    ·    E  pounce / take / feed', cx, OY + 250 * k);
+  s.fillText('J  attack (hold J = heavy)    ·    SHIFT  dodge    ·    Q  special', cx, OY + 262 * k);
+  s.fillText(`prototype ${TUNE.version} - the full escape, about 15 minutes`, cx, OY + 340 * k);
   if (Math.floor(G.time * 2) % 2 === 0) {
     s.fillStyle = '#d8e0c0'; s.font = `bold ${Math.round(9 * k)}px "Courier New", monospace`;
     s.fillText('PRESS ANY KEY', cx, OY + 210 * k);
@@ -910,8 +969,8 @@ function frame(now) {
         G.enemies = G.enemies.filter(e => e.name !== 'Hale');
         startHost(140 * 16, 1, 6);
       } else {
-        UI.radio('SECTOR 1: CONTAINMENT BREACH.', 0.8);
-        UI.radio('SPORE SAMPLE UNACCOUNTED FOR.', 1.8);
+        // v0.6 story intro (playtest: "the game starts out of nowhere")
+        UI.showIntro(['Its ship came down in the desert. Something small survived.', 'They locked it in Cell 09, and parked its ship in the bay below.', 'Tonight its cage cracked. Get out. Get home.']);
       }
       Input.endStep();
     }
@@ -926,7 +985,7 @@ function frame(now) {
   updateCamera();
   renderWorld(); present();
   if (G.state === 'end') drawEndScreen();
-  else UI.draw(sctx, K, OX, OY, { player: G.player, time: G.time, exposure: G.exposure, camX: G.camX, camY: G.camY, form: G.form, enemies: G.boss ? G.enemies.concat([G.boss]) : G.enemies, boss: G.boss, unmasked: G.enemies.some(e => e.alive && e.state === 'alert') });
+  else UI.draw(sctx, K, OX, OY, { objective: G.state === 'play' || G.state === 'dead' ? currentObjective() : null, player: G.player, time: G.time, exposure: G.exposure, feedCd: G.feedCd, camX: G.camX, camY: G.camY, form: G.form, enemies: G.boss ? G.enemies.concat([G.boss]) : G.enemies, boss: G.boss, unmasked: G.enemies.some(e => e.alive && e.state === 'alert') });
   if (G.state === 'dead') {
     sctx.fillStyle = `rgba(0,0,0,${Math.min(1, G.deadT / 1.4)})`; sctx.fillRect(OX, OY, VW * K, VH * K);
   }

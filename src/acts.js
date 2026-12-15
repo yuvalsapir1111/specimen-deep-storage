@@ -38,6 +38,13 @@ actsResetWorld();
 // Enemies for zones 10+. Zone numbers are encounters: 10/11 containment entry, 12 fan hall, 13 gauntlet,
 // 15 surgeons, 20 hangar squad, 22 the last line, (21 is the Juggernaut, kept apart in G.boss).
 function spawnActEnemies() {
+  // v0.5 power curve: the later the zone, the tougher the crew (+1 HP)
+  return spawnActEnemiesBase().map(e => {
+    if (TUNE.lateZoneHp.includes(e.zone)) { e.hp0 += 1; e.hp += 1; }
+    return e;
+  });
+}
+function spawnActEnemiesBase() {
   return [
     // 10: a riot shield, and a rifle behind it - teaches the lash
     new Enemy('riot', C(316), { state: 'idle', face: -1, zone: 10 }),
@@ -54,7 +61,7 @@ function spawnActEnemies() {
     new Enemy('flamer', C(396), { state: 'idle', face: -1, zone: 13 }),
     new Enemy('riot', C(401), { state: 'idle', face: -1, zone: 13 }),
     new Enemy('guard', C(406), { state: 'idle', face: -1, zone: 13 }),
-    new Enemy('riot', C(410), { state: 'idle', face: -1, zone: 13 }),
+    // (v0.6: one riot shield removed here: Omer, 'too many right after the stone')
     new Enemy('guard', C(413), { state: 'idle', face: -1, zone: 13 }),
     new Enemy('tech', C(416), { state: 'idle', face: 1, zone: 13, noTurn: true }),
     // 15: the surgeons, who are already begging
@@ -65,16 +72,26 @@ function spawnActEnemies() {
     new Enemy('spec', C(500), { state: 'wait', face: -1, zone: 20 }),
     new Enemy('spec', C(507), { state: 'wait', face: -1, zone: 20, cmdr: true, name: 'Kane' }),
     new Enemy('spec', C(515), { state: 'wait', face: -1, zone: 20 }),
+    // v0.6 balance (Omer: "total chaos, but survivable"): one more on the first rope
+    new Enemy('spec', C(503), { state: 'wait', face: -1, zone: 20 }),
     // 23: second rope team, deeper in, with a flamer and a shield on the floor in front of them
     new Enemy('riot', C(548), { state: 'idle', face: -1, zone: 23 }),
     new Enemy('flamer', C(552), { state: 'idle', face: -1, zone: 23 }),
     new Enemy('spec', C(556), { state: 'wait', face: -1, zone: 23 }),
     new Enemy('spec', C(562), { state: 'wait', face: -1, zone: 23 }),
     new Enemy('spec', C(568), { state: 'wait', face: -1, zone: 23 }),
+    new Enemy('riot', C(544), { state: 'idle', face: -1, zone: 23 }),
+    new Enemy('flamer', C(565), { state: 'idle', face: -1, zone: 23 }),
+    new Enemy('spec', C(559), { state: 'wait', face: -1, zone: 23 }),
     // 22: the last line, through the launch door
     new Enemy('riot', C(603), { state: 'wait', face: -1, zone: 22 }),
     new Enemy('flamer', C(605), { state: 'wait', face: -1, zone: 22 }),
     new Enemy('riot', C(607), { state: 'wait', face: -1, zone: 22 }),
+    new Enemy('spec', C(601), { state: 'wait', face: -1, zone: 22 }),
+    // the third rope: drops into the hangar while the last line pours through the door
+    Object.assign(new Enemy('spec', C(580), { state: 'wait', face: -1, zone: 22 }), { rope3: 0.8 }),
+    Object.assign(new Enemy('spec', C(586), { state: 'wait', face: -1, zone: 22 }), { rope3: 1.6 }),
+    Object.assign(new Enemy('spec', C(574), { state: 'wait', face: 1, zone: 22 }), { rope3: 2.4 }),
     new Enemy('spec', C(609), { state: 'wait', face: -1, zone: 22 }),
   ];
 }
@@ -259,6 +276,16 @@ const ACT_API = {
   onBossPhase() {
     UI.radio('[JUGGERNAUT] Armor is gone- it is IN THE SUIT WITH ME-', 0.2);
     G.flags.bossPhase2 = true;
+    G.bossAdds(TUNE.boss.addsAtPhase2);
+  },
+  // v0.6: Team 6 ropes down into the boss fight (temporary: gone again if you die)
+  bossAdds(n) {
+    const b = G.boss; if (!b) return;
+    for (let i = 0; i < n; i++) {
+      const x = clamp(b.x + (i % 2 ? 1 : -1) * (70 + i * 24), C(576), C(598));
+      G.enemies.push(new Enemy('spec', x, { state: 'rappel', face: x < G.player.cx ? 1 : -1, zone: 21, temp: true }));
+    }
+    Sfx.play('zip');
   },
   onBossBroken() { G.flags.bossBroken = true; },
 };
@@ -326,7 +353,15 @@ function updateActs(dt) {
     f.wave2T += dt;
     if (Level.doorAt(D.LAUNCH).open > 0.8) {
       f.wave2Go = true;
-      for (const e of G.enemies) if (e.zone === 22 && e.alive) { e.state = 'alert'; e.sus = 1; e.last = { x: p.cx, y: p.cy }; }
+      for (const e of G.enemies) if (e.zone === 22 && e.alive && !e.rope3) { e.state = 'alert'; e.sus = 1; e.last = { x: p.cx, y: p.cy }; }
+      f.rope3T = 0;
+    }
+  }
+  if (f.wave2Go && !f.bossCall) {                 // third rope team, staggered
+    f.rope3T = (f.rope3T || 0) + dt;
+    for (const e of G.enemies) if (e.rope3 && e.alive && e.state === 'wait' && f.rope3T > e.rope3) {
+      e.state = 'rappel'; e.ropeT = 0; e.y = e.ropeY0; Sfx.play('zip');
+      if (!f.rope3Said) { f.rope3Said = true; UI.radio('[TEAM 6] Third rope! Drop drop DROP-', 0); }
     }
   }
   if (f.wave2Go && !f.wave2Shut && G.enemies.filter(e => e.zone === 22 && e.alive).every(e => e.x < C(599))) { f.wave2Shut = true; Level.setDoor(D.LAUNCH, false); }
@@ -737,7 +772,7 @@ function execChoir(x, dt) {
       FX.chunk(e.x, e.y - 34, -p.face * rand(1, 2), -6, 'torso', { face: e.kind === 'spec' ? 2 : 1 });
       FX.splat(e.x, e.y - 30, -p.face, 1.3);
       e.halved = true;
-      p.hp = Math.min(p.maxHp, p.hp + 4);
+      p.hp = Math.min(p.maxHp, p.hp + TUNE.heal.execChoir);
       G.flags.exec_choir = true; G.flags.execCount = (G.flags.execCount || 0) + 1;
       G.onKill(e, { exec: true });
     });
@@ -774,7 +809,7 @@ function execAbom(x, dt) {
     once('gone', () => {
       Sfx.play('swallow'); FX.stop(0.15); FX.shake(0.5);
       e.alive = false; e.state = 'dead'; e.gone = true; e.devoured = true; e.fresh = false; e.speech = null;
-      p.hp = Math.min(p.maxHp, p.hp + 5);
+      p.hp = Math.min(p.maxHp, p.hp + TUNE.heal.execAbom);
       G.flags.exec_abom = true; G.flags.execCount = (G.flags.execCount || 0) + 1;
       G.onKill(e, { exec: true });
       FX.burst(mx, my, { n: 30, col: COL.blood, spd: 3, ang: -Math.PI / 2, spread: 1 });
@@ -812,7 +847,7 @@ function execBoss(x, dt) {
   } else {
     once('end', () => {
       Sfx.play('swallow'); Sfx.play('roar'); FX.stop(0.3); FX.white = 0.3; FX.shake(1);
-      p.hp = p.maxHp; G.flags.execCount = (G.flags.execCount || 0) + 1; G.flags.kills = (G.flags.kills || 0) + 1;
+      p.hp = Math.min(p.maxHp, p.hp + TUNE.heal.abomFinisher); G.flags.execCount = (G.flags.execCount || 0) + 1; G.flags.kills = (G.flags.kills || 0) + 1;
       UI.say('NOTHING LEFT.', '');
     });
     x.pilot = null;
@@ -892,14 +927,14 @@ function actsTutorial() {
   }
   const unaware = near.filter(e => ['idle', 'patrol', 'suspicious'].includes(e.state));
   const can = ACT.cans.find(c => c.alive && !c.flying && Math.abs(c.x - p.cx) < 170 && near.some(e => Math.abs(e.x - c.x) < 70));
-  if (can && !f.canUsed) { UI.mark(can.x, can.y - 12, 'use', 'BOOM'); UI.say('THE TANK.', p.form === 'choir' ? 'H or J' : 'J'); return; }
+  if (can && !f.canUsed) { UI.mark(can.x, can.y - 12, 'use', 'BOOM'); UI.say('THE TANK.', p.form === 'choir' ? 'Q or J' : 'J'); return; }
   const panel = ACT.alarms.find(a => !a.used && Math.abs(a.x - p.cx) < 150 && G.enemies.some(e => e.alive && e.kind === 'tech' && e.zone === a.zone));
   if (panel && !f.wrecked) { UI.mark(panel.x, 232, 'use', 'ALARM'); UI.say('SMASH THE ALARM.', 'J'); return; }
   const unawareFar = G.enemies.find(e => e.active && ['idle', 'patrol', 'suspicious'].includes(e.state) && Math.abs(e.x - p.cx) < 420);
   if (p.form === 'choir' && unawareFar && !f.lampBroken) {
     const toward = Math.sign(unawareFar.x - p.cx) || p.face;
     const lamp = Level.lamps.find(l => BREAKABLE[l.kind] && !l.dead && (l.x - p.cx) * toward > -8 && Math.abs(l.x - p.cx) < WHIP_RANGE + 80 && Math.abs(l.x - unawareFar.x) < 260);
-    if (lamp) { UI.mark(lamp.x, lamp.y + 4, 'use', 'LIGHT'); UI.say('KILL THE LIGHT.', 'UP + H'); return; }
+    if (lamp) { UI.mark(lamp.x, lamp.y + 4, 'use', 'LIGHT'); UI.say('KILL THE LIGHT.', 'W + Q'); return; }
   }
   const stalk = unaware.find(e => Math.abs(e.x - p.cx) < 120);
   if (stalk && p.form !== 'host' && !f.silentKill) { UI.mark(stalk.x, stalk.eyeY, 'prey', 'E'); UI.say('THEY CAN\'T SEE YOU.', 'creep up, E'); return; }
@@ -907,21 +942,23 @@ function actsTutorial() {
   if (p.form === 'choir') {
     if (f.surgEnter && !ACT.heart.taken) { UI.say(Math.abs(p.cx - ACT.heart.x) < 70 ? 'EAT IT.' : 'IT IS BEATING.', Math.abs(p.cx - ACT.heart.x) < 70 ? 'E' : ''); return; }
     const tech = near.find(e => e.kind === 'tech' && e.state === 'alert');
-    if (tech && !f.techStopped) { UI.say('STOP HIM.', 'H'); return; }
-    if (near.some(e => e.weapon === 'shield' && e.state === 'alert') && !f.ripped) { UI.say('LASH.', 'H'); return; }
-    if (near.filter(e => e.state === 'alert' && Math.abs(e.x - p.cx) < 150).length >= 3 && !f.screamed && p.screamCd <= 0) { UI.say('SCREAM.', 'hold H'); return; }
+    if (tech && !f.techStopped) { UI.say('STOP HIM.', 'Q'); return; }
+    if (near.some(e => e.weapon === 'shield' && e.state === 'alert') && !f.ripped) { UI.say('LASH.', 'Q'); return; }
+    if (near.filter(e => e.state === 'alert' && Math.abs(e.x - p.cx) < 150).length >= 3 && !f.screamed && p.screamCd <= 0) { UI.say('SCREAM.', 'hold Q'); return; }
     const fan = ACT.fan;
-    if (!f.fanKill && Math.abs(p.cx - fan.x) < 140 && near.some(e => Math.sign(e.x - p.cx) === Math.sign(fan.x - p.cx) && Math.abs(e.x - p.cx) < Math.abs(fan.x - p.cx) + 10)) { UI.say('THE FAN.', 'K'); return; }
+    if (!f.fanKill && Math.abs(p.cx - fan.x) < 140 && near.some(e => Math.sign(e.x - p.cx) === Math.sign(fan.x - p.cx) && Math.abs(e.x - p.cx) < Math.abs(fan.x - p.cx) + 10)) { UI.say('THE FAN.', 'hold J'); return; }
   }
-  if (near.some(e => e.flameWind > 0 || e.flameT > 0) && !f.dodged) { UI.say('FIRE.', 'TAP ← ← or → →'); return; }
+  if (near.some(e => e.flameWind > 0 || e.flameT > 0) && !f.dodged) { UI.say('FIRE.', 'SHIFT'); return; }
   if (p.form === 'abom') {
     if (b && !b.broken && !b.dead && b.state !== 'enter') { UI.say(f.bossPhase2 ? 'FINISH IT.' : 'BEHIND IT.', ''); return; }
-    if (fighting && !f.dashed) { UI.say('CHARGE.', 'H'); return; }
-    if (near.filter(e => e.state === 'alert').length >= 2 && !f.slammed) { UI.say('SLAM.', 'hold K'); return; }
-    if (f.launchOpen && !G.launch) { UI.say(p.cx > C(604) ? 'HOME.' : 'THE SHIP.', p.cx > C(604) ? 'E' : ''); return; }
+    if (fighting && !f.dashed) { UI.say('CHARGE.', 'hold Q'); return; }
+    if (near.filter(e => e.state === 'alert').length >= 2 && !f.slammed) { UI.say('SLAM.', 'hold J'); return; }
+    if (f.launchOpen && !G.launch) {   // playtest: the last button wasn't clear. Always point at it and name the key.
+      return;   // Omer 15.12: no marker or text here; the console's red button itself glows (drawLaunchButton)
+    }
   }
-  if (near.some(e => e.state === 'alert' && (e.weapon === 'rifle' || e.weapon === 'smg') && e.aim > 0.25) && !f.dodged) { UI.say('DODGE.', 'TAP ← ← or → →'); return; }
-  if (p.form === 'choir' && !f.whipped && f.contEnter) { UI.say('LASH.', 'H'); return; }
+  if (near.some(e => e.state === 'alert' && (e.weapon === 'rifle' || e.weapon === 'smg') && e.aim > 0.25) && !f.dodged) { UI.say('DODGE.', 'SHIFT'); return; }
+  if (p.form === 'choir' && !f.whipped && f.contEnter) { UI.say('LASH.', 'Q'); return; }
   const corpse = G.enemies.find(e => !e.alive && e.fresh && !e.devoured && Math.abs(e.x + e.deadDir * 18 - p.cx) < 60);
   if (corpse && p.hp < p.maxHp * 0.6 && !fighting) { UI.say('FEED.', 'hold E'); return; }
   UI.clear();
@@ -1012,7 +1049,31 @@ function drawActs(c, cx, cy) {
     if (Math.sin(t * 30) > 0) { c.fillStyle = '#ff3020'; c.fillRect(Math.round(b.x - cx) - 1, Math.round(b.y - cy) - 4, 2, 1); }
   }
   drawCans(c, cx, cy);
+  drawLaunchButton(c, cx, cy);
   drawShip(c, cx, cy);
+}
+
+// Once the ship is free, the red button on the CRADLE LOCK console comes alive: it pulses brighter,
+// a soft red halo breathes around it and a glint runs across it now and then. It says "press me" without words.
+function drawLaunchButton(c, cx, cy) {
+  if (!G.flags.launchOpen || G.launch) return;
+  const t = G.time, bx = Math.round(607 * 16 + 3 - cx), by = Math.round(239 - cy), bw = 22, bh = 10;
+  if (bx < -60 || bx > VW + 60) return;
+  const p = 0.5 + 0.5 * Math.sin(t * 4);
+  c.save();
+  c.shadowColor = `rgba(255,60,40,${0.6 + 0.4 * p})`; c.shadowBlur = 6 + 8 * p;
+  c.fillStyle = `rgb(${200 + 55 * p},${40 + 50 * p},${30 + 30 * p})`; c.fillRect(bx, by, bw, bh);
+  c.shadowBlur = 0;
+  c.fillStyle = `rgba(255,200,180,${0.35 + 0.35 * p})`; c.fillRect(bx + 1, by + 1, bw - 2, 2);   // top highlight
+  const g = ((t * 0.9) % 2.2) - 0.4;                                                          // glint every ~2s
+  if (g >= 0 && g <= 1) { c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(bx + Math.round(g * (bw - 3)), by, 3, bh); }
+  // Omer 15.12: a big, obvious white line above it
+  c.font = 'bold 10px "Courier New", monospace'; c.textAlign = 'center'; c.textBaseline = 'bottom';
+  const tx = bx + bw / 2, ty = by - 14 + Math.round(Math.sin(t * 3) * 1.5);
+  c.fillStyle = 'rgba(0,0,0,0.75)'; c.fillText('PRESS HERE TO GO HOME', tx + 1, ty + 1);
+  c.shadowColor = 'rgba(255,255,255,0.8)'; c.shadowBlur = 4;
+  c.fillStyle = '#ffffff'; c.fillText('PRESS HERE TO GO HOME', tx, ty);
+  c.restore();
 }
 
 function drawShip(c, cx, cy) {
@@ -1045,6 +1106,15 @@ function drawShip(c, cx, cy) {
 
 function drawActsGlow(c, cx, cy) {
   const t = G.time;
+  if (G.flags.launchOpen && !G.launch) {        // the console button's halo, on the light layer
+    const p = 0.5 + 0.5 * Math.sin(t * 4), bx = 607 * 16 + 14 - cx, by = 244 - cy;
+    const h = c.createRadialGradient(bx, by, 2, bx, by, 26 + 8 * p);
+    h.addColorStop(0, `rgba(255,70,50,${0.35 + 0.3 * p})`); h.addColorStop(1, 'rgba(255,70,50,0)');
+    c.fillStyle = h; c.fillRect(bx - 40, by - 40, 80, 80);
+    // the same line on the light layer, so the room's darkness doesn't grey it out
+    c.font = 'bold 10px "Courier New", monospace'; c.textAlign = 'center'; c.textBaseline = 'bottom';
+    c.fillStyle = 'rgba(255,255,255,0.9)'; c.fillText('PRESS HERE TO GO HOME', bx - 0.5, 225 - cy + Math.round(Math.sin(t * 3) * 1.5));
+  }
   const s = ACT.ship, x = s.x - cx, y = s.y - s.lift - cy;
   if (x > -300 && x < VW + 300 && y > -150) {
     c.strokeStyle = `rgba(182,255,58,${0.45 + 0.25 * Math.sin(t * 1.7)})`; c.lineWidth = 1;

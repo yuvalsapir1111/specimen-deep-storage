@@ -8,7 +8,7 @@ class Juggernaut {
   reset(entering = false) {
     Object.assign(this, {
       x: this.home, y: 288, face: -1, alive: true, state: entering ? 'enter' : 'idle', t: 0, walk: 0, moving: false,
-      armor: 32, plates: 3, hp: 20, phase: 1, poise: 0, behindT: 0, act: null, actT: 0, cool: 1.2, turnT: 0, stagger: 0, flashT: 0,
+      armor: TUNE.boss.armor, plates: 3, hp: TUNE.boss.hp, rushHit: false, halfCalled: false, phase: 1, poise: 0, behindT: 0, act: null, actT: 0, cool: 1.2, turnT: 0, stagger: 0, flashT: 0,
       broken: false, speech: null, kind: 'juggernaut', zone: 21, fear: 0, sawSpin: 0, held: false, dead: false, hurtSince: 0,
     });
   }
@@ -36,7 +36,7 @@ class Juggernaut {
     this.poise = Math.max(0, this.poise - dt);
     if (this.stagger > 0) { this.stagger -= dt; this.moving = false; if (this.stagger <= 0) this.poise = 1.6; return; }
 
-    const fast = this.phase === 2 ? 1.15 : 0.9;
+    const fast = TUNE.boss.speed[this.phase - 1];
     const dx = p.cx - this.x, d = Math.abs(dx), want = Math.sign(dx) || this.face;
     // turning around is slow: the window to get behind it
     if (want !== this.face && !this.act && !(this.behindT > 0 && d < 80)) {
@@ -56,6 +56,7 @@ class Juggernaut {
     else this.moving = false;
     if (this.cool <= 0) {
       if (d < 64) this.begin('saw');
+      else if (d > 110 && Math.random() < TUNE.boss.rushChance) this.begin('rush');
       else if (d < 230 && Math.random() < 0.6) this.begin('gun');
       else this.cool = 0.4;
     }
@@ -71,6 +72,7 @@ class Juggernaut {
     this.act = act; this.actT = 0;
     if (act === 'saw') { Sfx.play('saw'); this.say(pick(['', 'HOLD STILL.', '']), 0.8); }
     if (act === 'gun') { Sfx.play('servo'); }
+    if (act === 'rush') { Sfx.play('servo'); Sfx.play('charge'); this.rushHit = false; this.say(pick(['OUT OF MY WAY-', 'RAMMING SPEED.', '']), 0.9); }
     if (act === 'stomp') { Sfx.play('servo'); Sfx.play('charge'); this.say(pick(['', 'I KNOW you\'re there.', '']), 0.9); }
     this.swings = act === 'saw' && this.phase === 2 ? 2 : 0;
   }
@@ -83,7 +85,7 @@ class Juggernaut {
       if (this.actT > 0.55 && this.actT < 0.75) this.x += this.face * 1.6; // lunges into it
       if (!this.sawHit && this.actT >= 0.7 && this.actT < 0.85) {
         const f = (p.cx - this.x) * this.face;
-        if (f > -6 && f < 66 + p.w / 2 && p.hurt(this.x, 2, 'saw')) {
+        if (f > -6 && f < 66 + p.w / 2 && p.hurt(this.x, TUNE.boss.sawDmg, 'saw')) {
           this.sawHit = true; Sfx.play('sawHit');
           FX.burst(p.cx, p.cy, { n: 40, col: COL.blood.concat(COL.goo), spd: 5, ang: this.face > 0 ? -0.2 : Math.PI + 0.2, spread: 0.7, wall: 0.04 });
           FX.stop(0.12); FX.shake(0.7); p.vx = this.face * 5;
@@ -100,7 +102,7 @@ class Juggernaut {
         Sfx.play('slam'); FX.shake(0.8); FX.stop(0.08);
         FX.ring(this.x, this.y - 3, 90, '255,200,120', 0.4, 4);
         for (const s of [-1, 1]) FX.burst(this.x + s * 14, this.y - 3, { n: 14, col: ['#3a3d38', '#6a6e66', '#8a8e86'], spd: 4, stain: false, ang: s > 0 ? -0.3 : Math.PI + 0.3, spread: 0.4 });
-        if (Math.abs(p.cx - this.x) < 90 && p.dodgeT <= 0 && p.hurt(this.x, 1, 'blunt')) p.vx = Math.sign(p.cx - this.x) * 6;
+        if (Math.abs(p.cx - this.x) < 90 && p.dodgeT <= 0 && p.hurt(this.x, TUNE.boss.stompDmg, 'blunt')) p.vx = Math.sign(p.cx - this.x) * 6;
       }
       if (this.actT >= 1.1) { this.act = null; this.fired = false; this.cool = rand(0.3, 0.6); this.face = Math.sign(p.cx - this.x) || this.face; Sfx.play('servo'); }
     } else if (a === 'gun') {
@@ -118,10 +120,29 @@ class Juggernaut {
         }
         const f = (p.cx - m.x) * this.face;
         if (f > 0 && f < 260 && Math.abs(p.cy - m.y) < 22 + f * 0.18 && p.dodgeT <= 0) {
-          if (p.hurt(this.x, f < 90 ? 2 : 1, 'shotgun')) p.vx = this.face * 4;
+          if (p.hurt(this.x, f < 90 ? TUNE.boss.gunNear : TUNE.boss.gunFar, 'shotgun')) p.vx = this.face * 4;
         }
       }
-      if (this.actT >= 1.35) { this.act = null; this.fired = false; this.cool = rand(0.8, 1.4); }
+      // phase 2: the pilot pumps a second shell straight after the first
+      if (this.fired && this.phase === 2 && !this.second && this.actT >= 1.15) { this.second = true; this.actT = 0.6; this.fired = false; this.face = Math.sign(p.cx - this.x) || this.face; }
+      if (this.actT >= 1.35) { this.act = null; this.fired = false; this.second = false; this.cool = rand(0.7, 1.2); }
+    } else if (a === 'rush') {
+      // 0.55 wind-up (servos scream, it leans in), then it ploughs across the floor until it hits you or a wall
+      if (this.actT < 0.55) { this.moving = false; if (Math.random() < 0.3) FX.burst(this.x - this.face * 14, this.y - 4, { n: 2, col: ['#6a6e66', '#8a8e86'], spd: 2, stain: false, life: 0.3 }); }
+      else {
+        this.moving = true; this.walk += 0.2;
+        const x0 = this.x; this.step(this.face * 4.2);
+        if (Math.floor(this.walk / Math.PI) !== Math.floor((this.walk - 0.2) / Math.PI)) { Sfx.play('stomp'); FX.shake(0.2); }
+        if (!this.rushHit && Math.abs(p.cx - this.x) < 26 && p.dodgeT <= 0 && p.hurt(this.x, TUNE.boss.rushDmg, 'blunt')) {
+          this.rushHit = true; p.vx = this.face * 7; FX.shake(0.8); FX.stop(0.1); Sfx.play('slam');
+        }
+        if (this.x === x0) {                            // hit the wall: it staggers - your opening
+          this.act = null; this.stagger = 0.9; this.cool = 0.8; FX.shake(0.9); Sfx.play('clang'); this.say('GHK-', 0.8);
+          FX.burst(this.x + this.face * 16, this.y - 40, { n: 16, col: ['#fff6c0', '#ffd060'], spd: 3.5, stain: false, life: 0.4 });
+          return;
+        }
+      }
+      if (this.actT >= 1.3) { this.act = null; this.moving = false; this.cool = rand(0.5, 0.9); }
     }
   }
 
@@ -149,7 +170,7 @@ class Juggernaut {
       this.armor -= d;
       Sfx.play('clang');
       FX.burst(this.x - dir * 8, this.y - 40, { n: 10, col: ['#fff6c0', '#ffd060', '#ffffff'], spd: 3.5, stain: false, life: 0.35, ang: dir > 0 ? Math.PI + 0.4 : -0.4, spread: 0.9 });
-      const platesLeft = Math.ceil(Math.max(0, this.armor) / 11);
+      const platesLeft = Math.ceil(Math.max(0, this.armor) / (TUNE.boss.armor / 3));
       while (this.plates > platesLeft) {
         this.plates--;
         FX.chunk(this.x, this.y - 50, -dir * rand(1, 3), -4, 'plate');
@@ -169,6 +190,7 @@ class Juggernaut {
       Sfx.play(opts.light ? 'hitLight' : 'hitHeavy');
       FX.burst(this.x, this.y - 46, { n: 10 + dmg * 4, col: COL.blood, spd: 3, ang: dir > 0 ? -0.3 : Math.PI + 0.3, spread: 0.8, wall: 0.03 });
       if (Math.random() < 0.4) this.say(pick(['AAGH-', 'Get it OFF-', 'Mom- MOM-', 'no no NO-']), 0.9);
+      if (!this.halfCalled && this.hp <= TUNE.boss.hp / 2) { this.halfCalled = true; G.bossAdds(TUNE.boss.addsAtHalf); this.say('BACKUP! I NEED BACKUP-', 1.6); }
       if (this.hp <= 3 && !this.broken) { this.broken = true; this.act = null; this.say('please- PLEASE-', 3); G.onBossBroken(); return true; }
     }
     // super-armored: only a heavy blow during the wind-up interrupts it, and not twice in a row

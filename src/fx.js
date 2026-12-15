@@ -108,6 +108,9 @@ const FX = {
       if (p.stain && Math.random() < p.wall) { this.stamp(dctx, p, p.x, p.y, false, true); p.life = 0; }
     }
     this.parts = this.parts.filter(p => p.life > 0);
+    // caps (TUNE): big fights used to pile up thousands of particles and light flashes
+    if (this.parts.length > TUNE.maxParticles) this.parts.splice(0, this.parts.length - TUNE.maxParticles);
+    if (this.flashes.length > TUNE.maxLightFlashes) this.flashes.splice(0, this.flashes.length - TUNE.maxLightFlashes);
   },
 
   updateHead(p, dctx) {

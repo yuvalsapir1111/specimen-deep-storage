@@ -10,13 +10,14 @@ Made by Yuval at OYO Studios.
 
 | Action | Keys |
 |---|---|
-| Move / climb | Arrow keys (or WASD) |
-| Leap / drop (spore) | Space |
+| Move / climb | W A S D (arrow keys also work) |
+| Leap / drop (spore), cling to a wall (every form) | Space (then W / S to climb) |
 | Pounce / take / feed | E |
-| Light attack | J (or left click) |
-| Heavy attack (hold to crush) | K (or right click) |
-| Dodge | Double-tap ← or → |
-| Special: lash, charge, scream | H (↑ + H lashes a light) |
+| Attack | J |
+| Heavy attack (hold to crush) | hold J |
+| Dodge | Shift |
+| Special (mutant forms only): tap = lash, hold = scream (Choir) or charge (Abomination) | Q (W + Q lashes a light) |
+| Show all controls for your current body | hold Tab |
 | Restart | R |
 
 Click the game once so it gets keyboard focus. Best played on desktop with sound on.

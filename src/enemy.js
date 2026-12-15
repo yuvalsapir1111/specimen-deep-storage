@@ -120,9 +120,17 @@ class Enemy {
     const d = Math.hypot(p.cx - this.x, p.cy - this.eyeY);
     let mv = 0;
 
-    if (see > 0) {
+    // Shadow (kept from the spore): in the dark, a mutant body takes TUNE.shadowDelay longer to register
+    const dark = game.form !== 'spore' && game.exposure < TUNE.darkLevel;
+    this.shadowT = see > 0 && dark && this.state !== 'alert' ? (this.shadowT || 0) + dt : 0;
+    const shadowed = this.shadowT > 0 && this.shadowT < TUNE.shadowDelay;
+    if (see > 0 && shadowed) {
+      this.last = { x: p.cx, y: p.cy };
+    } else if (see > 0) {
       if (game.form === 'host') {
-        const rate = d > 110 ? 0.06 : d > 50 ? 0.18 : 0.45;
+        // in light they read the disguise from twice as far away
+        const dd = dark ? d : d / TUNE.lightSightMult;
+        const rate = dd > 110 ? 0.06 : dd > 50 ? 0.18 : 0.45;
         this.sus = Math.min(1, this.sus + dt * rate);
         if (!this.greeted && d < 150 && this.state !== 'alert') { this.greeted = true; this.say(pick(DISGUISE), 2.4); }
       } else if (game.form !== 'spore') {
