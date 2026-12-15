@@ -21,8 +21,8 @@ const UI = {
   // this run (playtest: "hints are on screen all the time"). Reset on a new game.
   learned: new Set(),
   ALWAYS: new Set(['HOME. PRESS E.', 'TOO BRIGHT.']),
-  // the Tab tip outranks the tutorial for its full hold time
-  get LOCKED() { return this.instinct && this.instinct.text === 'HOLD TAB.' && this.instinct.t < 4.5; },
+  // the Tab tip stays up, above every other prompt, until the player actually presses Tab (Omer 15.12)
+  get LOCKED() { return !!this.instinct && this.instinct.text === 'HOLD TAB.' && !this.learned.has('HOLD TAB.'); },
   hintActions(hint) {
     if (!hint) return [];
     const h = ' ' + hint.toUpperCase() + ' ', out = [];
@@ -45,6 +45,7 @@ const UI = {
     this.instinct = { text, hint, t: 0 }; this.pending = undefined;
   },
   clear() {
+    if (this.LOCKED) { this.pending = null; return; }
     if (this.instinct && this.instinct.t < this.HOLD) { this.pending = null; return; }
     this.instinct = null; this.pending = undefined;
   },
@@ -61,7 +62,10 @@ const UI = {
     if (this.instinct) {
       this.instinct.t += dt;
       const acts = this.hintActions(this.instinct.hint);
-      if (acts.length && acts.some(a => Input.recent(a, 400))) this.learned.add(this.instinct.text);
+      if (acts.length && acts.some(a => Input.recent(a, 400))) {
+        this.learned.add(this.instinct.text);
+        if (this.instinct.text === 'HOLD TAB.') { this.instinct = null; if (this.pending === undefined) this.pending = null; }
+      }
     }
     if (typeof G !== 'undefined' && G.form !== this.formSeen) { if (this.formSeen && G.form !== 'spore') this.newPowerT = 8; this.formSeen = G.form; }
     this.newPowerT = Math.max(0, (this.newPowerT || 0) - dt);
