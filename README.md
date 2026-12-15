@@ -10,13 +10,13 @@ Made by Yuval at OYO Studios.
 
 | Action | Keys |
 |---|---|
-| Move / climb | Arrow keys (or WASD) |
+| Move / climb | W A S D (arrow keys also work) |
 | Leap / drop (spore) | Space |
 | Pounce / take / feed | E |
-| Light attack | J (or left click) |
-| Heavy attack (hold to crush) | K (or right click) |
-| Dodge | Double-tap ← or → |
-| Special: lash, charge, scream | H (↑ + H lashes a light) |
+| Attack | Left click |
+| Heavy attack (hold to crush) | Right click |
+| Dodge | Shift |
+| Special: lash, charge, scream (hold) | Q (W + Q lashes a light) |
 | Restart | R |
 
 Click the game once so it gets keyboard focus. Best played on desktop with sound on.

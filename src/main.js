@@ -325,10 +325,10 @@ function respawn() {
 
 // Host tutorial. Situational prompts take priority over the fixed steps.
 const TUT_HOST = [
-  { text: 'WALK.', hint: 'A D', done: p => p.cx > 160 * 16 },
-  { text: 'STRIKE.', hint: 'J', done: () => (G.flags.kills || 0) >= 1 },
-  { text: 'TEAR.', hint: 'J J J', when: () => G.enemies.some(e => e.state === 'alert' && e.zone > 1), done: () => G.flags.combo3 },
-  { text: 'CRUSH.', hint: 'hold K', when: () => G.enemies.some(e => e.state === 'alert' && e.zone > 1), done: () => G.flags.heavy },
+  { text: 'WALK.', hint: 'A / D', done: p => p.cx > 160 * 16 },
+  { text: 'STRIKE.', hint: 'CLICK', done: () => (G.flags.kills || 0) >= 1 },
+  { text: 'TEAR.', hint: 'CLICK CLICK CLICK', when: () => G.enemies.some(e => e.state === 'alert' && e.zone > 1), done: () => G.flags.combo3 },
+  { text: 'CRUSH.', hint: 'hold RIGHT CLICK', when: () => G.enemies.some(e => e.state === 'alert' && e.zone > 1), done: () => G.flags.heavy },
   { text: 'DEEPER.', hint: '', when: p => p.cx > 206 * 16, done: () => G.flags.ambush },
 ];
 
@@ -339,7 +339,7 @@ function updateHostTutorial() {
   const fighting = near.some(e => e.state === 'alert');
   const victim = near.find(e => inReach(e, 34) && executable(e) && e.state !== 'patrol' && e.state !== 'idle');
   if (victim && !f.exec) { UI.say('TAKE IT.', 'E'); return; }
-  if (near.some(e => e.state === 'alert' && e.weapon === 'rifle' && e.aim > 0.25) && !f.dodged) { UI.say('DODGE.', 'TAP ← ← or → →'); return; }
+  if (near.some(e => e.state === 'alert' && e.weapon === 'rifle' && e.aim > 0.25) && !f.dodged) { UI.say('DODGE.', 'SHIFT'); return; }
   const corpse = G.enemies.find(e => !e.alive && e.fresh && !e.devoured && Math.abs(e.x + e.deadDir * 18 - p.cx) < 60);
   if (corpse && p.hp < p.maxHp && !fighting && !f.fed) { UI.say('FEED.', 'hold E'); return; }
   if (f.ambush && !f.squadGo) { UI.say('THEY KNOW.', ''); return; }
@@ -382,11 +382,11 @@ function updateTutorial() {
 
   // --- the cell ---
   if (inCell) {
-    if (Math.abs(p.x - START.x) < 30 && p.state === 'floor') { UI.say('CRAWL.', '← →'); return; }
+    if (Math.abs(p.x - START.x) < 30 && p.state === 'floor') { UI.say('CRAWL.', 'A / D'); return; }
     UI.mark(14 * TILE + 4, 96, 'go', 'OUT');
-    if (p.state === 'floor') UI.say('CLIMB.', 'walk into a wall, UP');
-    else if (p.state === 'wall') UI.say('UP.', 'UP');
-    else UI.say('ALONG THE CEILING.', '← →');
+    if (p.state === 'floor') UI.say('CLIMB.', 'walk into a wall, W');
+    else if (p.state === 'wall') UI.say('UP.', 'W');
+    else UI.say('ALONG THE CEILING.', 'A / D');
     return;
   }
 
@@ -404,13 +404,13 @@ function updateTutorial() {
     const vx = VENT_X(93);
     UI.mark(vx, 166, 'up', 'W');
     if (p.state === 'floor' && Math.abs(p.cx - vx) > 20) { UI.say('TOO LOW.', 'climb a wall back up'); return; }
-    if (Math.abs(p.cx - vx) < 20) { UI.say('UP.', 'UP'); return; }
+    if (Math.abs(p.cx - vx) < 20) { UI.say('UP.', 'W'); return; }
     if (G.exposure > 0.35) { UI.say('TOO BRIGHT.', 'back into the dark'); return; }
     // the next lamp on the way: if it's lit, wait for it to flicker out
     const dir = Math.sign(vx - p.cx);
     const lamp = Level.lamps.find(l => l.kind === 'ceil' && l.on && l.i > 0.2 && (l.x - p.cx) * dir > 0 && Math.abs(l.x - p.cx) < 110);
     if (lamp && lamp.flicker > 0.2) { UI.mark(lamp.x, lamp.y + 6, 'danger'); UI.say('WAIT FOR DARK.', 'it flickers'); return; }
-    UI.say(p.perch > 0.5 ? 'GO.' : 'THE CEILING IS SAFE.', '← →');
+    UI.say(p.perch > 0.5 ? 'GO.' : 'THE CEILING IS SAFE.', 'A / D');
     return;
   }
 
@@ -426,7 +426,7 @@ function updateTutorial() {
   const hale = G.enemies.find(e => e.name === 'Hale' && e.alive);
   if (hale && p.cx > 118 * TILE) {
     if (p.state === 'ceil') { UI.mark(hale.x, hale.eyeY, 'use', 'HER'); UI.say(p.perch > 0.5 ? 'WAIT FOR HER.' : 'BE STILL.', ''); return; }
-    UI.mark(VENT_X(134), 166, 'up', 'W'); UI.say('TOO LOW.', 'UP under the vent');
+    UI.mark(VENT_X(134), 166, 'up', 'W'); UI.say('TOO LOW.', 'W under the vent');
     return;
   }
   UI.clear();
@@ -862,10 +862,9 @@ function drawTitleText() {
   s.fillStyle = '#9aa58a'; s.font = `bold ${Math.round(10 * k)}px "Courier New", monospace`;
   s.fillText('D E E P   S T O R A G E', cx, OY + 152 * k);
   s.fillStyle = '#6d7663'; s.font = `${Math.round(7 * k)}px "Courier New", monospace`;
-  s.fillText('SPORE:  ← → crawl  ·  ↑ ↓ climb / vents  ·  SPACE leap / drop  ·  E pounce', cx, OY + 250 * k);
-  s.fillText('BODY:  ← → move  ·  J light  ·  K heavy (hold to crush)  ·  tap ←← / →→ dodge  ·  E take / hold E feed', cx, OY + 262 * k);
-  s.fillText('LATER:  H special (lash / charge)  ·  hold H scream  ·  ↑ + H lash a light', cx, OY + 274 * k);
-  s.fillText('prototype v0.3 - the full escape, about 15 minutes', cx, OY + 340 * k);
+  s.fillText('MOVE  W A S D    ·    SPACE  leap    ·    E  pounce / take / feed', cx, OY + 250 * k);
+  s.fillText('LEFT CLICK  attack    ·    RIGHT CLICK  heavy (hold)    ·    SHIFT  dodge    ·    Q  special', cx, OY + 262 * k);
+  s.fillText(`prototype ${TUNE.version} - the full escape, about 15 minutes`, cx, OY + 340 * k);
   if (Math.floor(G.time * 2) % 2 === 0) {
     s.fillStyle = '#d8e0c0'; s.font = `bold ${Math.round(9 * k)}px "Courier New", monospace`;
     s.fillText('PRESS ANY KEY', cx, OY + 210 * k);

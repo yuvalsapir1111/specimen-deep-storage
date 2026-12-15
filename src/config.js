@@ -52,6 +52,8 @@ const TUNE = {
   caScale: 0.5,             // chromatic split on big hits
   maxParticles: 700,        // oldest particles are dropped past this
   maxLightFlashes: 14,
+  // Controls
+  doubleTapDodge: false,    // double-tapping A/D used to dodge by accident; Shift dodges now
   // Prompts
   promptHold: 3.2,          // seconds a prompt stays up before the next one may replace it
 };

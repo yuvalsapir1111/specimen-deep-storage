@@ -888,18 +888,18 @@ function actsTutorial() {
   // --- the options: point them out once each, when they'd actually help ---
   if (b && !b.broken && !b.dead && b.state !== 'enter') {
     const can = ACT.cans.filter(c => c.alive && c.zone === 21).sort((u, v) => Math.abs(u.x - b.x) - Math.abs(v.x - b.x))[0];
-    if (can && !f.bossBlast) { const close = Math.abs(can.x - b.x) < 100; UI.mark(can.x, can.y - 12, 'use', close ? 'NOW' : 'BOOM'); UI.say(close ? 'NOW. THE TANK.' : 'LURE IT TO THE TANK.', close ? 'J' : ''); return; }
+    if (can && !f.bossBlast) { const close = Math.abs(can.x - b.x) < 100; UI.mark(can.x, can.y - 12, 'use', close ? 'NOW' : 'BOOM'); UI.say(close ? 'NOW. THE TANK.' : 'LURE IT TO THE TANK.', close ? 'CLICK' : ''); return; }
   }
   const unaware = near.filter(e => ['idle', 'patrol', 'suspicious'].includes(e.state));
   const can = ACT.cans.find(c => c.alive && !c.flying && Math.abs(c.x - p.cx) < 170 && near.some(e => Math.abs(e.x - c.x) < 70));
-  if (can && !f.canUsed) { UI.mark(can.x, can.y - 12, 'use', 'BOOM'); UI.say('THE TANK.', p.form === 'choir' ? 'H or J' : 'J'); return; }
+  if (can && !f.canUsed) { UI.mark(can.x, can.y - 12, 'use', 'BOOM'); UI.say('THE TANK.', p.form === 'choir' ? 'Q or CLICK' : 'CLICK'); return; }
   const panel = ACT.alarms.find(a => !a.used && Math.abs(a.x - p.cx) < 150 && G.enemies.some(e => e.alive && e.kind === 'tech' && e.zone === a.zone));
-  if (panel && !f.wrecked) { UI.mark(panel.x, 232, 'use', 'ALARM'); UI.say('SMASH THE ALARM.', 'J'); return; }
+  if (panel && !f.wrecked) { UI.mark(panel.x, 232, 'use', 'ALARM'); UI.say('SMASH THE ALARM.', 'CLICK'); return; }
   const unawareFar = G.enemies.find(e => e.active && ['idle', 'patrol', 'suspicious'].includes(e.state) && Math.abs(e.x - p.cx) < 420);
   if (p.form === 'choir' && unawareFar && !f.lampBroken) {
     const toward = Math.sign(unawareFar.x - p.cx) || p.face;
     const lamp = Level.lamps.find(l => BREAKABLE[l.kind] && !l.dead && (l.x - p.cx) * toward > -8 && Math.abs(l.x - p.cx) < WHIP_RANGE + 80 && Math.abs(l.x - unawareFar.x) < 260);
-    if (lamp) { UI.mark(lamp.x, lamp.y + 4, 'use', 'LIGHT'); UI.say('KILL THE LIGHT.', 'UP + H'); return; }
+    if (lamp) { UI.mark(lamp.x, lamp.y + 4, 'use', 'LIGHT'); UI.say('KILL THE LIGHT.', 'W + Q'); return; }
   }
   const stalk = unaware.find(e => Math.abs(e.x - p.cx) < 120);
   if (stalk && p.form !== 'host' && !f.silentKill) { UI.mark(stalk.x, stalk.eyeY, 'prey', 'E'); UI.say('THEY CAN\'T SEE YOU.', 'creep up, E'); return; }
@@ -907,21 +907,21 @@ function actsTutorial() {
   if (p.form === 'choir') {
     if (f.surgEnter && !ACT.heart.taken) { UI.say(Math.abs(p.cx - ACT.heart.x) < 70 ? 'EAT IT.' : 'IT IS BEATING.', Math.abs(p.cx - ACT.heart.x) < 70 ? 'E' : ''); return; }
     const tech = near.find(e => e.kind === 'tech' && e.state === 'alert');
-    if (tech && !f.techStopped) { UI.say('STOP HIM.', 'H'); return; }
-    if (near.some(e => e.weapon === 'shield' && e.state === 'alert') && !f.ripped) { UI.say('LASH.', 'H'); return; }
-    if (near.filter(e => e.state === 'alert' && Math.abs(e.x - p.cx) < 150).length >= 3 && !f.screamed && p.screamCd <= 0) { UI.say('SCREAM.', 'hold H'); return; }
+    if (tech && !f.techStopped) { UI.say('STOP HIM.', 'Q'); return; }
+    if (near.some(e => e.weapon === 'shield' && e.state === 'alert') && !f.ripped) { UI.say('LASH.', 'Q'); return; }
+    if (near.filter(e => e.state === 'alert' && Math.abs(e.x - p.cx) < 150).length >= 3 && !f.screamed && p.screamCd <= 0) { UI.say('SCREAM.', 'hold Q'); return; }
     const fan = ACT.fan;
-    if (!f.fanKill && Math.abs(p.cx - fan.x) < 140 && near.some(e => Math.sign(e.x - p.cx) === Math.sign(fan.x - p.cx) && Math.abs(e.x - p.cx) < Math.abs(fan.x - p.cx) + 10)) { UI.say('THE FAN.', 'K'); return; }
+    if (!f.fanKill && Math.abs(p.cx - fan.x) < 140 && near.some(e => Math.sign(e.x - p.cx) === Math.sign(fan.x - p.cx) && Math.abs(e.x - p.cx) < Math.abs(fan.x - p.cx) + 10)) { UI.say('THE FAN.', 'RIGHT CLICK'); return; }
   }
-  if (near.some(e => e.flameWind > 0 || e.flameT > 0) && !f.dodged) { UI.say('FIRE.', 'TAP ← ← or → →'); return; }
+  if (near.some(e => e.flameWind > 0 || e.flameT > 0) && !f.dodged) { UI.say('FIRE.', 'SHIFT'); return; }
   if (p.form === 'abom') {
     if (b && !b.broken && !b.dead && b.state !== 'enter') { UI.say(f.bossPhase2 ? 'FINISH IT.' : 'BEHIND IT.', ''); return; }
-    if (fighting && !f.dashed) { UI.say('CHARGE.', 'H'); return; }
-    if (near.filter(e => e.state === 'alert').length >= 2 && !f.slammed) { UI.say('SLAM.', 'hold K'); return; }
+    if (fighting && !f.dashed) { UI.say('CHARGE.', 'Q'); return; }
+    if (near.filter(e => e.state === 'alert').length >= 2 && !f.slammed) { UI.say('SLAM.', 'hold RIGHT CLICK'); return; }
     if (f.launchOpen && !G.launch) { UI.say(p.cx > C(604) ? 'HOME.' : 'THE SHIP.', p.cx > C(604) ? 'E' : ''); return; }
   }
-  if (near.some(e => e.state === 'alert' && (e.weapon === 'rifle' || e.weapon === 'smg') && e.aim > 0.25) && !f.dodged) { UI.say('DODGE.', 'TAP ← ← or → →'); return; }
-  if (p.form === 'choir' && !f.whipped && f.contEnter) { UI.say('LASH.', 'H'); return; }
+  if (near.some(e => e.state === 'alert' && (e.weapon === 'rifle' || e.weapon === 'smg') && e.aim > 0.25) && !f.dodged) { UI.say('DODGE.', 'SHIFT'); return; }
+  if (p.form === 'choir' && !f.whipped && f.contEnter) { UI.say('LASH.', 'Q'); return; }
   const corpse = G.enemies.find(e => !e.alive && e.fresh && !e.devoured && Math.abs(e.x + e.deadDir * 18 - p.cx) < 60);
   if (corpse && p.hp < p.maxHp * 0.6 && !fighting) { UI.say('FEED.', 'hold E'); return; }
   UI.clear();

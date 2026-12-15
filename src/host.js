@@ -119,6 +119,8 @@ class Host {
       this.atk = null; this.smear = null; this.charge = 0; this.chargeFull = false; this.screamReady = false;
       Sfx.play('whoosh');
     }
+    // The doctor's body has no special: swallow Q/H presses so none is buffered into a later form (playtest: "hold H works on the doctor").
+    if (this.form === 'host') Input.consume('ability');
     if (canAct && this.form !== 'host' && Input.take('ability')) {
       if (this.form === 'choir') { this.state = 'ihold'; this.iHold = 0; this.atk = null; this.smear = null; }
       else if (this.dashCd <= 0) this.startDash();

@@ -7,8 +7,11 @@ const Input = (() => {
   const map = {
     left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
     up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'],
-    jump: ['Space'], hunt: ['KeyL', 'KeyE'], restart: ['KeyR'],
-    light: ['KeyJ', 'Mouse0'], heavy: ['KeyK', 'Mouse2'], dodge: ['ShiftLeft', 'ShiftRight', 'Space'], ability: ['KeyH', 'KeyI', 'KeyQ'],
+    // v0.4 layout (playtests: the old 4-cluster layout confused every tester):
+    //   WASD move, Space leap, left click light, right click heavy, Shift dodge, E take/feed, Q special.
+    // J / K / H / L stay as silent aliases for anyone used to them, but no prompt shows them any more.
+    jump: ['Space'], hunt: ['KeyE', 'KeyL'], restart: ['KeyR'],
+    light: ['Mouse0', 'KeyJ'], heavy: ['Mouse2', 'KeyK'], dodge: ['ShiftLeft', 'ShiftRight'], ability: ['KeyQ', 'KeyH'],
   };
   const BUFFER = 9; // steps (0.15s)
   // double-tap a direction to dodge that way: second press within TAP steps of the first
@@ -45,7 +48,7 @@ const Input = (() => {
       return true;
     },
     // -1 / 1 if a direction was just double-tapped (buffered briefly), consuming it; 0 otherwise
-    takeDodgeTap() { if (dodgeTap.dir && dodgeTap.age <= BUFFER) { const d = dodgeTap.dir; dodgeTap = { dir: 0, age: 99 }; return d; } return 0; },
+    takeDodgeTap() { if (!TUNE.doubleTapDodge) return 0; if (dodgeTap.dir && dodgeTap.age <= BUFFER) { const d = dodgeTap.dir; dodgeTap = { dir: 0, age: 99 }; return d; } return 0; },
     anyHit: () => any,
     consume(a) { map[a].forEach(c => { pressed.delete(c); age.delete(c); }); },
     endStep() {
