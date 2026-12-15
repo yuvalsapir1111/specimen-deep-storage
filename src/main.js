@@ -587,6 +587,7 @@ function update(dt) {
   UI.marks.length = 0;
   Level.updateLamps(dt, G.time);
   UI.update(dt);
+  if (UI.intro) return;            // the story card pauses the world: nothing moves, nothing can be played behind it
   FX.update(dt);
 
   // ambient drips from the ceiling
@@ -909,8 +910,6 @@ function drawTitleText() {
   s.fillStyle = '#9aa58a'; s.font = `bold ${Math.round(10 * k)}px "Courier New", monospace`;
   s.fillText('D E E P   S T O R A G E', cx, OY + 152 * k);
   s.fillStyle = '#6d7663'; s.font = `${Math.round(7 * k)}px "Courier New", monospace`;
-  s.fillText('MOVE  W A S D    ·    SPACE  leap    ·    E  pounce / take / feed', cx, OY + 250 * k);
-  s.fillText('J  attack (hold J = heavy)    ·    SHIFT  dodge    ·    Q  special', cx, OY + 262 * k);
   s.fillText(`prototype ${TUNE.version} - the full escape, about 15 minutes`, cx, OY + 340 * k);
   if (Math.floor(G.time * 2) % 2 === 0) {
     s.fillStyle = '#d8e0c0'; s.font = `bold ${Math.round(9 * k)}px "Courier New", monospace`;

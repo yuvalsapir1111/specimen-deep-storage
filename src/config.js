@@ -56,6 +56,7 @@ const TUNE = {
   doubleTapDodge: false,
   holdForHeavy: 0.2,        // hold J this long (s) and the attack becomes a charged heavy    // double-tapping A/D used to dodge by accident; Shift dodges now
   // Prompts
+  introLock: 2,             // seconds the story card can't be skipped
   promptHold: 3.2,          // seconds a prompt stays up before the next one may replace it
 
   // ---- v0.5: power curve (playtest: "too easy", "the abomination never gets stronger") ----
