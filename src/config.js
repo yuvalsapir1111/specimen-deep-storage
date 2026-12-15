@@ -59,14 +59,23 @@ const TUNE = {
   promptHold: 3.2,          // seconds a prompt stays up before the next one may replace it
 
   // ---- v0.5: power curve (playtest: "too easy", "the abomination never gets stronger") ----
-  formHp: { host: 7, choir: 14, abom: 26 },
+  formHp: { host: 7, choir: 16, abom: 26 },   // choir 14 -> 16 (v0.6 small trim)
   heal: {
     feedHost: 1, feedLater: 2,   // eating a corpse
     exec: 2,                     // doctor crushing a head
     execChoir: 3, execAbom: 3,   // the bigger forms' takedowns
     abomFinisher: 6,             // "NOTHING LEFT" used to refill the whole bar
   },
-  lateZoneHp: [10, 12, 13, 20, 22, 23],   // enemies in these zones get +1 HP
+  lateZoneHp: [20, 22, 23],   // enemies in these zones get +1 HP (Choir zones 10-13 left at base: Omer 15.12, 'too many right after the stone')
+  // ---- v0.6: the Juggernaut (Omer: "way too easy") ----
+  boss: {
+    armor: 48, hp: 36,              // was 32 / 20 (breaks at 3 HP)
+    sawDmg: 3, gunNear: 3, gunFar: 2, stompDmg: 2, rushDmg: 3,   // was 2 / 2 / 1 / 1 / -
+    speed: [1.0, 1.25],             // phase 1 / phase 2 (was 0.9 / 1.15)
+    rushChance: 0.45,               // when you keep your distance it shoulder-charges across the arena
+    addsAtPhase2: 2, addsAtHalf: 2, // it calls Team 6 down the ropes when the armor goes, and again at half HP
+  },
+  abomKillHeal: 1,          // Bloodlust: HP the Abomination gets back per kill
   // ---- v0.5: feeding cap (playtest: "I just ate to full HP every fight") ----
   feedCooldown: 6,          // seconds before you can feed again (SATED on the HUD)
   maxFeedsPerZone: 2,       // the third corpse in one area only says SATED

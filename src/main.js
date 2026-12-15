@@ -70,6 +70,8 @@ const G = {
   onKill(e, opts) {
     if (this.form === 'spore') return;
     this.flags.kills = (this.flags.kills || 0) + 1;
+    // v0.6 Bloodlust: the Abomination heals a little with every kill, so the hangar chaos rewards going in
+    if (this.form === 'abom' && !e.temp0) this.player.hp = Math.min(this.player.maxHp, this.player.hp + TUNE.abomKillHeal);
     for (const o of this.enemies) {
       if (o === e || !o.active) continue;
       if (e.cmdr && o.kind === 'spec') { o.fear += 0.9; continue; }

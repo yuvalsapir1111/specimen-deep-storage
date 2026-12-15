@@ -99,7 +99,7 @@ const UI = {
       rows.push([key, label, tag === 'lock' ? 'lock' : tag && !(flag && f[flag]) ? tag : '']);
     }
     const notes = game.form === 'spore' ? ['Stay in the dark. Light gives you away.']
-      : ['IN DARK: you hit harder, E takes the wounded,', 'and they notice you later. IN LIGHT they see you from far.'];
+      : ['IN DARK: you hit harder, E takes the wounded,', 'and they notice you later. IN LIGHT they see you from far.'].concat(game.form === 'abom' ? ['BLOODLUST: every kill gives back 1 HP.'] : []);
     const w = 250 * k, rh = 11 * k, h = (26 + rows.length * 11 + notes.length * 9 + 6) * k;
     const x0 = ox + (VW / 2) * k - w / 2, y0 = oy + (VH / 2) * k - h / 2;
     s.save();
@@ -300,7 +300,7 @@ const UI = {
       const bw = 200 * k, bx = ox + (VW / 2) * k - bw / 2, by = oy + 14 * k;
       s.save();
       s.fillStyle = 'rgba(0,0,0,0.6)'; s.fillRect(bx - 2 * k, by - 2 * k, bw + 4 * k, 9 * k);
-      const armor = Math.max(0, b.armor) / 32, flesh = Math.max(0, b.hp - 3) / 17;
+      const armor = Math.max(0, b.armor) / TUNE.boss.armor, flesh = Math.max(0, b.hp - 3) / (TUNE.boss.hp - 3);
       s.fillStyle = '#8a9098'; s.fillRect(bx, by, bw * armor, 2 * k);
       s.fillStyle = b.broken ? COL.alien : '#b02020'; s.fillRect(bx, by + 3 * k, bw * (b.broken ? 1 : flesh), 2 * k);
       s.font = font(6); s.textAlign = 'center'; s.textBaseline = 'top'; s.fillStyle = '#d8d0c0';

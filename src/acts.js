@@ -61,7 +61,7 @@ function spawnActEnemiesBase() {
     new Enemy('flamer', C(396), { state: 'idle', face: -1, zone: 13 }),
     new Enemy('riot', C(401), { state: 'idle', face: -1, zone: 13 }),
     new Enemy('guard', C(406), { state: 'idle', face: -1, zone: 13 }),
-    new Enemy('riot', C(410), { state: 'idle', face: -1, zone: 13 }),
+    // (v0.6: one riot shield removed here: Omer, 'too many right after the stone')
     new Enemy('guard', C(413), { state: 'idle', face: -1, zone: 13 }),
     new Enemy('tech', C(416), { state: 'idle', face: 1, zone: 13, noTurn: true }),
     // 15: the surgeons, who are already begging
@@ -72,16 +72,26 @@ function spawnActEnemiesBase() {
     new Enemy('spec', C(500), { state: 'wait', face: -1, zone: 20 }),
     new Enemy('spec', C(507), { state: 'wait', face: -1, zone: 20, cmdr: true, name: 'Kane' }),
     new Enemy('spec', C(515), { state: 'wait', face: -1, zone: 20 }),
+    // v0.6 balance (Omer: "total chaos, but survivable"): one more on the first rope
+    new Enemy('spec', C(503), { state: 'wait', face: -1, zone: 20 }),
     // 23: second rope team, deeper in, with a flamer and a shield on the floor in front of them
     new Enemy('riot', C(548), { state: 'idle', face: -1, zone: 23 }),
     new Enemy('flamer', C(552), { state: 'idle', face: -1, zone: 23 }),
     new Enemy('spec', C(556), { state: 'wait', face: -1, zone: 23 }),
     new Enemy('spec', C(562), { state: 'wait', face: -1, zone: 23 }),
     new Enemy('spec', C(568), { state: 'wait', face: -1, zone: 23 }),
+    new Enemy('riot', C(544), { state: 'idle', face: -1, zone: 23 }),
+    new Enemy('flamer', C(565), { state: 'idle', face: -1, zone: 23 }),
+    new Enemy('spec', C(559), { state: 'wait', face: -1, zone: 23 }),
     // 22: the last line, through the launch door
     new Enemy('riot', C(603), { state: 'wait', face: -1, zone: 22 }),
     new Enemy('flamer', C(605), { state: 'wait', face: -1, zone: 22 }),
     new Enemy('riot', C(607), { state: 'wait', face: -1, zone: 22 }),
+    new Enemy('spec', C(601), { state: 'wait', face: -1, zone: 22 }),
+    // the third rope: drops into the hangar while the last line pours through the door
+    Object.assign(new Enemy('spec', C(580), { state: 'wait', face: -1, zone: 22 }), { rope3: 0.8 }),
+    Object.assign(new Enemy('spec', C(586), { state: 'wait', face: -1, zone: 22 }), { rope3: 1.6 }),
+    Object.assign(new Enemy('spec', C(574), { state: 'wait', face: 1, zone: 22 }), { rope3: 2.4 }),
     new Enemy('spec', C(609), { state: 'wait', face: -1, zone: 22 }),
   ];
 }
@@ -266,6 +276,16 @@ const ACT_API = {
   onBossPhase() {
     UI.radio('[JUGGERNAUT] Armor is gone- it is IN THE SUIT WITH ME-', 0.2);
     G.flags.bossPhase2 = true;
+    G.bossAdds(TUNE.boss.addsAtPhase2);
+  },
+  // v0.6: Team 6 ropes down into the boss fight (temporary: gone again if you die)
+  bossAdds(n) {
+    const b = G.boss; if (!b) return;
+    for (let i = 0; i < n; i++) {
+      const x = clamp(b.x + (i % 2 ? 1 : -1) * (70 + i * 24), C(576), C(598));
+      G.enemies.push(new Enemy('spec', x, { state: 'rappel', face: x < G.player.cx ? 1 : -1, zone: 21, temp: true }));
+    }
+    Sfx.play('zip');
   },
   onBossBroken() { G.flags.bossBroken = true; },
 };
@@ -333,7 +353,15 @@ function updateActs(dt) {
     f.wave2T += dt;
     if (Level.doorAt(D.LAUNCH).open > 0.8) {
       f.wave2Go = true;
-      for (const e of G.enemies) if (e.zone === 22 && e.alive) { e.state = 'alert'; e.sus = 1; e.last = { x: p.cx, y: p.cy }; }
+      for (const e of G.enemies) if (e.zone === 22 && e.alive && !e.rope3) { e.state = 'alert'; e.sus = 1; e.last = { x: p.cx, y: p.cy }; }
+      f.rope3T = 0;
+    }
+  }
+  if (f.wave2Go && !f.bossCall) {                 // third rope team, staggered
+    f.rope3T = (f.rope3T || 0) + dt;
+    for (const e of G.enemies) if (e.rope3 && e.alive && e.state === 'wait' && f.rope3T > e.rope3) {
+      e.state = 'rappel'; e.ropeT = 0; e.y = e.ropeY0; Sfx.play('zip');
+      if (!f.rope3Said) { f.rope3Said = true; UI.radio('[TEAM 6] Third rope! Drop drop DROP-', 0); }
     }
   }
   if (f.wave2Go && !f.wave2Shut && G.enemies.filter(e => e.zone === 22 && e.alive).every(e => e.x < C(599))) { f.wave2Shut = true; Level.setDoor(D.LAUNCH, false); }
