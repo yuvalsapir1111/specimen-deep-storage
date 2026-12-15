@@ -14,7 +14,7 @@ const UI = {
   // Pacing: a prompt stays up at least HOLD seconds so it can be read; the newest wanted prompt waits
   // in "pending" (null = clear). Warnings that need a reaction right now cut in.
   HOLD: TUNE.promptHold,
-  URGENT: new Set(['RUN.', 'FREEZE.', 'DODGE.', 'FIRE.', 'TOO BRIGHT.', 'POUNCE.', 'NOW. THE TANK.', 'TAKE IT.', 'FEED.']),
+  URGENT: new Set(['HOME. PRESS E.', 'RUN.', 'FREEZE.', 'DODGE.', 'FIRE.', 'TOO BRIGHT.', 'POUNCE.', 'NOW. THE TANK.', 'TAKE IT.', 'FEED.']),
   pending: undefined,
   radioGap: 0,
   say(text, hint = '') {
@@ -32,6 +32,8 @@ const UI = {
 
   update(dt) {
     if (this.instinct) this.instinct.t += dt;
+    if (this.hpFlash) this.hpFlash.t = Math.max(0, this.hpFlash.t - dt);
+    this.objT = (this.objT || 0) + dt;
     if (this.pending !== undefined && (!this.instinct || this.instinct.t >= this.HOLD)) {
       const p = this.pending; this.pending = undefined;
       this.instinct = p ? { text: p.text, hint: p.hint, t: 0 } : null;
@@ -54,8 +56,13 @@ const UI = {
     const p = game.player;
     const font = (px, w = 'bold') => `${w} ${Math.round(px * k)}px "Courier New", monospace`;
 
-    // --- health: a vein in a glass tube ---
-    const hx = ox + 12 * k, hy = oy + 10 * k, hw = 64 * k, hh = 8 * k;
+    // --- health: a vein in a glass tube, now labelled (playtest: nobody read it as health) ---
+    const hx = ox + 26 * k, hy = oy + 10 * k, hw = 64 * k, hh = 8 * k;
+    if (this.lastHp !== undefined && p.hp !== this.lastHp && p.maxHp === this.lastMax) this.hpFlash = { good: p.hp > this.lastHp, t: 0.45 };
+    this.lastHp = p.hp; this.lastMax = p.maxHp;
+    s.font = font(8); s.textAlign = 'left'; s.textBaseline = 'middle';
+    s.fillStyle = '#e8e2d0'; s.fillText('♥', ox + 8 * k, hy + hh / 2);
+    s.font = font(6); s.fillText('HP', ox + 16 * k, hy + hh / 2);
     s.fillStyle = 'rgba(0,0,0,0.6)'; s.fillRect(hx - 2 * k, hy - 2 * k, hw + 4 * k, hh + 4 * k);
     s.strokeStyle = '#7d8a6a'; s.lineWidth = Math.max(1, k * 0.8); s.strokeRect(hx - 2 * k, hy - 2 * k, hw + 4 * k, hh + 4 * k);
     const frac = clamp(p.hp / p.maxHp, 0, 1);
@@ -64,6 +71,12 @@ const UI = {
     s.fillStyle = 'rgba(30,60,0,0.6)';
     for (let i = 1; i < p.maxHp; i++) s.fillRect(hx + hw * i / p.maxHp - k / 2, hy, k, hh);
     s.fillStyle = 'rgba(255,255,255,0.25)'; s.fillRect(hx, hy + k, hw * frac, k);
+    if (this.hpFlash && this.hpFlash.t > 0) {   // red on damage, green on a heal
+      s.fillStyle = this.hpFlash.good ? `rgba(120,255,120,${this.hpFlash.t * 1.6})` : `rgba(255,50,40,${this.hpFlash.t * 1.6})`;
+      s.fillRect(hx - 2 * k, hy - 2 * k, hw + 4 * k, hh + 4 * k);
+    }
+    s.font = font(6); s.textAlign = 'left'; s.textBaseline = 'middle'; s.fillStyle = '#e8e2d0';
+    s.fillText(`${Math.max(0, Math.ceil(p.hp))}/${p.maxHp}`, hx + hw + 5 * k, hy + hh / 2);
 
     // --- exposure / disguise ---
     s.font = font(6);
@@ -81,6 +94,23 @@ const UI = {
       const exposed = game.exposure > 0.35;
       s.fillStyle = exposed ? '#ffb347' : 'rgba(150,200,90,0.7)';
       s.fillText(exposed ? '◉ EXPOSED' : '○ HIDDEN', hx, hy + hh + 5 * k);
+    }
+
+    // --- objective: always says what to do next (playtest: "not clear what you do or why") ---
+    const obj = game.objective;
+    if (obj) {
+      if (obj.text !== this.objText) { this.objText = obj.text; this.objT = 0; }
+      const oyy = hy + hh + (game.form === 'choir' || game.form === 'abom' ? 23 : 15) * k;
+      s.font = font(6); s.textAlign = 'left'; s.textBaseline = 'top';
+      const fresh = this.objT < 1.2 && Math.floor(this.objT * 6) % 2 === 0;
+      s.fillStyle = fresh ? '#ffffff' : '#e8e2d0';
+      s.fillText('▸ ' + obj.text, ox + 8 * k, oyy);
+      if (obj.why && this.objT < 7) {
+        s.globalAlpha = Math.min(1, (7 - this.objT) / 1.5) * 0.85;
+        s.font = font(5, 'italic'); s.fillStyle = '#9aa58a';
+        s.fillText(obj.why, ox + 14 * k, oyy + 9 * k);
+        s.globalAlpha = 1;
+      }
     }
 
     // --- speech: what the humans say ---

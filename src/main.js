@@ -637,6 +637,26 @@ function updateHostPlay(dt) {
   }
 }
 
+// What to do next, shown under the HP bar in every form. why = one dim line the first time it appears.
+function currentObjective() {
+  const p = G.player, f = G.flags, R = Level.REG;
+  if (G.form === 'spore') {
+    if (p.x < R.cell.x1 && p.y > R.cell.y0) return { text: 'GET OUT OF THE CAGE', why: 'They cut you open at dawn.' };
+    return { text: 'REACH THE LAB. TAKE OVER A HUMAN (E)', why: 'A spore is too weak. Wear a body.' };
+  }
+  if (G.form === 'host') {
+    if (!f.cleared) return { text: 'BREAK OUT OF THE SECURITY WING', why: 'They sealed the doors behind you.' };
+    if (!ACT.stone.taken) return { text: f.archEnter ? 'TAKE THE CHOIR STONE (E)' : 'FIND THE XENO-ARCHIVE', why: 'Something in there is calling you.' };
+  }
+  if (G.form === 'choir' || (G.form === 'host' && ACT.stone.taken)) {
+    if (!f.surgEnter) return { text: 'CROSS THE CONTAINMENT WING', why: 'The Hollow Heart is in the surgical theatre.' };
+    return { text: 'TAKE THE HOLLOW HEART (E)', why: 'It will finish what the Stone started.' };
+  }
+  if (G.boss && !G.boss.dead) return { text: 'KILL THE JUGGERNAUT', why: 'It guards the launch bay.' };
+  if (f.launchOpen) return { text: 'GET IN THE SHIP (E)', why: 'It can take you home.' };
+  return { text: 'CROSS HANGAR 2', why: 'There is a ship at the far end.' };
+}
+
 function updateCamera() {
   const p = G.player;
   let tx, ty;
@@ -938,7 +958,7 @@ function frame(now) {
   updateCamera();
   renderWorld(); present();
   if (G.state === 'end') drawEndScreen();
-  else UI.draw(sctx, K, OX, OY, { player: G.player, time: G.time, exposure: G.exposure, camX: G.camX, camY: G.camY, form: G.form, enemies: G.boss ? G.enemies.concat([G.boss]) : G.enemies, boss: G.boss, unmasked: G.enemies.some(e => e.alive && e.state === 'alert') });
+  else UI.draw(sctx, K, OX, OY, { objective: G.state === 'play' || G.state === 'dead' ? currentObjective() : null, player: G.player, time: G.time, exposure: G.exposure, camX: G.camX, camY: G.camY, form: G.form, enemies: G.boss ? G.enemies.concat([G.boss]) : G.enemies, boss: G.boss, unmasked: G.enemies.some(e => e.alive && e.state === 'alert') });
   if (G.state === 'dead') {
     sctx.fillStyle = `rgba(0,0,0,${Math.min(1, G.deadT / 1.4)})`; sctx.fillRect(OX, OY, VW * K, VH * K);
   }

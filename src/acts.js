@@ -918,7 +918,11 @@ function actsTutorial() {
     if (b && !b.broken && !b.dead && b.state !== 'enter') { UI.say(f.bossPhase2 ? 'FINISH IT.' : 'BEHIND IT.', ''); return; }
     if (fighting && !f.dashed) { UI.say('CHARGE.', 'Q'); return; }
     if (near.filter(e => e.state === 'alert').length >= 2 && !f.slammed) { UI.say('SLAM.', 'hold RIGHT CLICK'); return; }
-    if (f.launchOpen && !G.launch) { UI.say(p.cx > C(604) ? 'HOME.' : 'THE SHIP.', p.cx > C(604) ? 'E' : ''); return; }
+    if (f.launchOpen && !G.launch) {   // playtest: the last button wasn't clear. Always point at it and name the key.
+      const at = p.cx > C(606) && p.cx < C(612);
+      UI.mark(CC(609), 230, 'use', at ? 'E' : 'E HERE');
+      UI.say(at ? 'HOME. PRESS E.' : 'THE SHIP.', at ? 'E' : 'walk to the marker, then E'); return;
+    }
   }
   if (near.some(e => e.state === 'alert' && (e.weapon === 'rifle' || e.weapon === 'smg') && e.aim > 0.25) && !f.dodged) { UI.say('DODGE.', 'SHIFT'); return; }
   if (p.form === 'choir' && !f.whipped && f.contEnter) { UI.say('LASH.', 'Q'); return; }
