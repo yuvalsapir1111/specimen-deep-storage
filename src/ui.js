@@ -89,39 +89,6 @@ const UI = {
     });
     s.restore();
   },
-  // The ship's launch button: big, shiny, pulsing, impossible to miss. No "press here" text, just the key.
-  drawBigButton(s, k, x, y, t, label) {
-    const pulse = 1 + 0.12 * Math.sin(t * 5), R = 20 * k * pulse;
-    s.save();
-    // light rays turning behind it
-    s.translate(x, y);
-    for (let i = 0; i < 12; i++) {
-      const a = t * 0.8 + i * Math.PI / 6;
-      s.fillStyle = `rgba(255,220,90,${0.10 + 0.08 * Math.sin(t * 4 + i)})`;
-      s.beginPath(); s.moveTo(0, 0); s.arc(0, 0, R * 2.6, a - 0.09, a + 0.09); s.closePath(); s.fill();
-    }
-    // expanding ring
-    const ring = (t * 0.9) % 1;
-    s.strokeStyle = `rgba(255,230,120,${1 - ring})`; s.lineWidth = 2 * k;
-    s.beginPath(); s.arc(0, 0, R * (1 + ring * 1.4), 0, Math.PI * 2); s.stroke();
-    // the button: gold dome with a highlight
-    s.shadowColor = 'rgba(255,210,80,1)'; s.shadowBlur = 22 * k;
-    const g = s.createRadialGradient(-R * 0.35, -R * 0.4, R * 0.1, 0, 0, R);
-    g.addColorStop(0, '#fffbe0'); g.addColorStop(0.35, '#ffd447'); g.addColorStop(1, '#c47a00');
-    s.fillStyle = g; s.beginPath(); s.arc(0, 0, R, 0, Math.PI * 2); s.fill();
-    s.shadowBlur = 0;
-    s.strokeStyle = '#fff3b0'; s.lineWidth = 1.5 * k; s.stroke();
-    // a shine sweeping across
-    const sweep = ((t * 0.7) % 1.6) - 0.3;
-    s.save(); s.beginPath(); s.arc(0, 0, R, 0, Math.PI * 2); s.clip();
-    s.fillStyle = 'rgba(255,255,255,0.55)'; s.fillRect(-R + sweep * 2 * R, -R, R * 0.3, R * 2);
-    s.restore();
-    s.font = `bold ${Math.round(18 * k * pulse)}px "Courier New", monospace`;
-    s.textAlign = 'center'; s.textBaseline = 'middle'; s.fillStyle = '#3a1d00';
-    s.fillText(label || 'E', 0, k);
-    s.restore();
-  },
-
   draw(s, k, ox, oy, game) {
     const p = game.player;
     const font = (px, w = 'bold') => `${w} ${Math.round(px * k)}px "Courier New", monospace`;
@@ -215,7 +182,6 @@ const UI = {
       s.strokeStyle = `rgba(${col},${pulse})`; s.fillStyle = `rgba(${col},${0.5 + 0.5 * pulse})`;
       s.lineWidth = Math.max(1, k * 1.2);
       s.shadowColor = `rgba(${col},0.8)`; s.shadowBlur = 6 * k;
-      if (m.kind === 'button') { this.drawBigButton(s, k, x, y, t, m.label); continue; }
       if (m.kind === 'down' || m.kind === 'up') {
         const d = m.kind === 'down' ? 1 : -1, ay = y - d * (10 * k) + d * bob;
         s.beginPath(); s.moveTo(x - 6 * k, ay - d * 6 * k); s.lineTo(x, ay); s.lineTo(x + 6 * k, ay - d * 6 * k); s.stroke();

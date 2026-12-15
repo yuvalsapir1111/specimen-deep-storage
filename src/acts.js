@@ -926,8 +926,7 @@ function actsTutorial() {
     if (fighting && !f.dashed) { UI.say('CHARGE.', 'hold Q'); return; }
     if (near.filter(e => e.state === 'alert').length >= 2 && !f.slammed) { UI.say('SLAM.', 'hold RIGHT CLICK'); return; }
     if (f.launchOpen && !G.launch) {   // playtest: the last button wasn't clear. Always point at it and name the key.
-      UI.mark(CC(609), 230, 'button', 'E');   // Omer 15.12: one big shiny button, no "press here" text
-      return;
+      return;   // Omer 15.12: no marker or text here; the console's red button itself glows (drawLaunchButton)
     }
   }
   if (near.some(e => e.state === 'alert' && (e.weapon === 'rifle' || e.weapon === 'smg') && e.aim > 0.25) && !f.dodged) { UI.say('DODGE.', 'SHIFT'); return; }
@@ -1022,7 +1021,25 @@ function drawActs(c, cx, cy) {
     if (Math.sin(t * 30) > 0) { c.fillStyle = '#ff3020'; c.fillRect(Math.round(b.x - cx) - 1, Math.round(b.y - cy) - 4, 2, 1); }
   }
   drawCans(c, cx, cy);
+  drawLaunchButton(c, cx, cy);
   drawShip(c, cx, cy);
+}
+
+// Once the ship is free, the red button on the CRADLE LOCK console comes alive: it pulses brighter,
+// a soft red halo breathes around it and a glint runs across it now and then. It says "press me" without words.
+function drawLaunchButton(c, cx, cy) {
+  if (!G.flags.launchOpen || G.launch) return;
+  const t = G.time, bx = Math.round(607 * 16 + 3 - cx), by = Math.round(239 - cy), bw = 22, bh = 10;
+  if (bx < -60 || bx > VW + 60) return;
+  const p = 0.5 + 0.5 * Math.sin(t * 4);
+  c.save();
+  c.shadowColor = `rgba(255,60,40,${0.6 + 0.4 * p})`; c.shadowBlur = 6 + 8 * p;
+  c.fillStyle = `rgb(${200 + 55 * p},${40 + 50 * p},${30 + 30 * p})`; c.fillRect(bx, by, bw, bh);
+  c.shadowBlur = 0;
+  c.fillStyle = `rgba(255,200,180,${0.35 + 0.35 * p})`; c.fillRect(bx + 1, by + 1, bw - 2, 2);   // top highlight
+  const g = ((t * 0.9) % 2.2) - 0.4;                                                          // glint every ~2s
+  if (g >= 0 && g <= 1) { c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(bx + Math.round(g * (bw - 3)), by, 3, bh); }
+  c.restore();
 }
 
 function drawShip(c, cx, cy) {
@@ -1055,6 +1072,12 @@ function drawShip(c, cx, cy) {
 
 function drawActsGlow(c, cx, cy) {
   const t = G.time;
+  if (G.flags.launchOpen && !G.launch) {        // the console button's halo, on the light layer
+    const p = 0.5 + 0.5 * Math.sin(t * 4), bx = 607 * 16 + 14 - cx, by = 244 - cy;
+    const h = c.createRadialGradient(bx, by, 2, bx, by, 26 + 8 * p);
+    h.addColorStop(0, `rgba(255,70,50,${0.35 + 0.3 * p})`); h.addColorStop(1, 'rgba(255,70,50,0)');
+    c.fillStyle = h; c.fillRect(bx - 40, by - 40, 80, 80);
+  }
   const s = ACT.ship, x = s.x - cx, y = s.y - s.lift - cy;
   if (x > -300 && x < VW + 300 && y > -150) {
     c.strokeStyle = `rgba(182,255,58,${0.45 + 0.25 * Math.sin(t * 1.7)})`; c.lineWidth = 1;
