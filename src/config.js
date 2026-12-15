@@ -43,7 +43,7 @@ function makeCanvas(w, h) {
 // TUNE: every balance / feel number added from playtests lives here (v0.4+).
 // Change these, not the game files.
 const TUNE = {
-  version: 'v0.4',
+  version: 'v0.5',
   // Rendering: cap the backing canvas so huge / high-DPI screens don't tank the frame rate.
   maxRenderScale: 3,        // max display pixels per game pixel (640x360 game -> at most 1920x1080 backing)
   // Screen flashes (1 = the old full-strength look)
@@ -56,4 +56,27 @@ const TUNE = {
   doubleTapDodge: false,    // double-tapping A/D used to dodge by accident; Shift dodges now
   // Prompts
   promptHold: 3.2,          // seconds a prompt stays up before the next one may replace it
+
+  // ---- v0.5: power curve (playtest: "too easy", "the abomination never gets stronger") ----
+  formHp: { host: 7, choir: 14, abom: 26 },
+  heal: {
+    feedHost: 1, feedLater: 2,   // eating a corpse
+    exec: 2,                     // doctor crushing a head
+    execChoir: 3, execAbom: 3,   // the bigger forms' takedowns
+    abomFinisher: 6,             // "NOTHING LEFT" used to refill the whole bar
+  },
+  lateZoneHp: [10, 12, 13, 20, 22, 23],   // enemies in these zones get +1 HP
+  // ---- v0.5: feeding cap (playtest: "I just ate to full HP every fight") ----
+  feedCooldown: 6,          // seconds before you can feed again (SATED on the HUD)
+  maxFeedsPerZone: 2,       // the third corpse in one area only says SATED
+  // ---- v0.5: light matters in every form ----
+  darkLevel: 0.22,          // light below this counts as IN DARK
+  darkDamageMult: 1.5,      // claw damage in the dark
+  lightSightMult: 2,        // in light, enemies notice you from this many times farther away
+  darkTakeHpShare: 0.5,     // in the dark, E takes an alerted enemy at or below this share of its HP
+  // ---- v0.5: traits kept through evolution ----
+  shadowDelay: 1.0,         // Shadow: in the dark, enemies need this many extra seconds to notice you
+  clingClimb: 0.7,          // Cling: wall climb speed (px per frame) in the human forms
+  lashCooldown: 4,          // Abomination keeps the Lash: tap Q (hold Q = charge)
+  keptCardTime: 4,          // seconds the KEPT card stays up after a mutation
 };

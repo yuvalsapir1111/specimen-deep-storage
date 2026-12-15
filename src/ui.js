@@ -27,6 +27,8 @@ const UI = {
     if (this.instinct && this.instinct.t < this.HOLD) { this.pending = null; return; }
     this.instinct = null; this.pending = undefined;
   },
+  // A big two-line card after each evolution: what the new body KEPT and what is NEW.
+  card(title, lines) { this.cardBox = { title, lines, t: 0 }; },
   radio(text, delay = 0) { this.queue.push({ text, delay }); },
   reset() { this.instinct = null; this.pending = undefined; this.log.length = 0; this.queue.length = 0; this.radioGap = 0; },
 
@@ -34,6 +36,7 @@ const UI = {
     if (this.instinct) this.instinct.t += dt;
     if (this.hpFlash) this.hpFlash.t = Math.max(0, this.hpFlash.t - dt);
     this.objT = (this.objT || 0) + dt;
+    if (this.cardBox) { this.cardBox.t += dt; if (this.cardBox.t > TUNE.keptCardTime) this.cardBox = null; }
     if (this.pending !== undefined && (!this.instinct || this.instinct.t >= this.HOLD)) {
       const p = this.pending; this.pending = undefined;
       this.instinct = p ? { text: p.text, hint: p.hint, t: 0 } : null;
@@ -81,15 +84,25 @@ const UI = {
     // --- exposure / disguise ---
     s.font = font(6);
     s.textAlign = 'left'; s.textBaseline = 'top';
-    if (game.form === 'host') {
-      s.fillStyle = game.unmasked ? '#ff6a4a' : 'rgba(150,200,90,0.7)';
-      s.fillText(game.unmasked ? '◉ UNMASKED' : '○ DISGUISED', hx, hy + hh + 5 * k);
-    } else if (game.form === 'choir' || game.form === 'abom') {
-      s.fillStyle = 'rgba(190,140,255,0.85)';
-      const ready = game.form === 'choir' ? p.screamCd <= 0 : p.dashCd <= 0;
-      s.fillText(game.form === 'choir' ? 'CHOIR' : 'ABOMINATION', hx, hy + hh + 5 * k);
-      s.fillStyle = ready ? COL.alien : 'rgba(150,200,90,0.4)';
-      s.fillText(game.form === 'choir' ? (ready ? '● scream' : '○ scream') : (ready ? '● charge' : '○ charge'), hx, hy + hh + 13 * k);
+    if (game.form !== 'spore') {
+      // line 1: disguise / form name, then light (v0.5: light matters in every form)
+      const lit = game.exposure >= TUNE.darkLevel;
+      let x0 = hx;
+      const put = (txt, col) => { s.fillStyle = col; s.fillText(txt, x0, hy + hh + 5 * k); x0 += s.measureText(txt).width + 6 * k; };
+      if (game.form === 'host') put(game.unmasked ? '◉ UNMASKED' : '○ DISGUISED', game.unmasked ? '#ff6a4a' : 'rgba(150,200,90,0.7)');
+      else put(game.form === 'choir' ? 'CHOIR' : 'ABOMINATION', 'rgba(190,140,255,0.85)');
+      put(lit ? '◉ IN LIGHT' : '○ IN DARK', lit ? '#ffb347' : 'rgba(150,200,90,0.7)');
+      if (game.feedCd > 0) put(`SATED ${Math.ceil(game.feedCd)}s`, 'rgba(230,120,110,0.85)');
+      if (game.form !== 'host') {   // line 2: the Q powers
+        const pw = game.form === 'choir'
+          ? [['lash', true], ['scream', p.screamCd <= 0]]
+          : [['lash', p.lashCd <= 0], ['charge', p.dashCd <= 0]];
+        let x1 = hx;
+        for (const [n, ready] of pw) { const t = (ready ? '● ' : '○ ') + n; s.fillStyle = ready ? COL.alien : 'rgba(150,200,90,0.4)'; s.fillText(t, x1, hy + hh + 13 * k); x1 += s.measureText(t).width + 6 * k; }
+      } else if (p.lockedQ > 0) {
+        s.fillStyle = `rgba(190,140,255,${Math.min(1, p.lockedQ)})`;
+        s.fillText('Q: LOCKED. This body is too weak. Mutate to unlock.', hx, hy + hh + 13 * k);
+      }
     } else {
       const exposed = game.exposure > 0.35;
       s.fillStyle = exposed ? '#ffb347' : 'rgba(150,200,90,0.7)';
@@ -100,7 +113,7 @@ const UI = {
     const obj = game.objective;
     if (obj) {
       if (obj.text !== this.objText) { this.objText = obj.text; this.objT = 0; }
-      const oyy = hy + hh + (game.form === 'choir' || game.form === 'abom' ? 23 : 15) * k;
+      const oyy = hy + hh + (game.form !== 'spore' ? 23 : 15) * k;
       s.font = font(6); s.textAlign = 'left'; s.textBaseline = 'top';
       const fresh = this.objT < 1.2 && Math.floor(this.objT * 6) % 2 === 0;
       s.fillStyle = fresh ? '#ffffff' : '#e8e2d0';
@@ -201,6 +214,20 @@ const UI = {
       s.fillStyle = b.broken ? COL.alien : '#b02020'; s.fillRect(bx, by + 3 * k, bw * (b.broken ? 1 : flesh), 2 * k);
       s.font = font(6); s.textAlign = 'center'; s.textBaseline = 'top'; s.fillStyle = '#d8d0c0';
       s.fillText(b.broken ? 'JUGGERNAUT — BROKEN' : 'JUGGERNAUT', ox + (VW / 2) * k, by + 9 * k);
+      s.restore();
+    }
+
+    // --- evolution card: KEPT / NEW (v0.5: "it felt like starting over after every mutation") ---
+    if (this.cardBox) {
+      const c = this.cardBox, a = Math.min(1, c.t * 4, (TUNE.keptCardTime - c.t) * 2);
+      s.save(); s.globalAlpha = Math.max(0, a);
+      const cw = 250 * k, ch = (20 + c.lines.length * 10) * k, cx0 = ox + (VW / 2) * k - cw / 2, cy0 = oy + 64 * k;
+      s.fillStyle = 'rgba(8,4,14,0.82)'; s.fillRect(cx0, cy0, cw, ch);
+      s.strokeStyle = 'rgba(190,140,255,0.8)'; s.lineWidth = Math.max(1, k); s.strokeRect(cx0, cy0, cw, ch);
+      s.textAlign = 'center'; s.textBaseline = 'top';
+      s.font = font(8); s.fillStyle = '#e6d6ff'; s.fillText(c.title, cx0 + cw / 2, cy0 + 5 * k);
+      s.font = font(6);
+      c.lines.forEach((ln, i) => { s.fillStyle = ln.startsWith('NEW') ? COL.alien : '#d8d0c0'; s.fillText(ln, cx0 + cw / 2, cy0 + (17 + i * 10) * k); });
       s.restore();
     }
 

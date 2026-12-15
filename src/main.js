@@ -44,7 +44,7 @@ const START = { x: 6 * TILE, y: 288 - 12 };
 const G = {
   state: 'title', time: 0, camX: 0, camY: 0, player: new Player(START.x, START.y),
   enemies: [], checkpoint: { ...START }, flags: {}, seq: null, deadT: 0, endT: 0,
-  exposure: 0, hunt: null, tutIndex: 0, lastAlarm: -99, form: 'spore', exec: null, feed: null, boss: null, mut: null, launch: null,
+  exposure: 0, feedCd: 0, feedsByZone: {}, hunt: null, tutIndex: 0, lastAlarm: -99, form: 'spore', exec: null, feed: null, boss: null, mut: null, launch: null,
 
   onSuspicious(e) {
     if (!this.flags.warned) { this.flags.warned = true; }
@@ -132,7 +132,7 @@ function hostCombat() {
     if (!e.active || !p.strikeHits(e)) continue;
     a.hitList.add(e);
     const ambush = ['patrol', 'idle', 'suspicious'].includes(e.state);
-    const dmg = heavy ? Math.round(d.dmg - 1 + a.power * 3) : d.dmg;
+    const dmg = Math.round((heavy ? Math.round(d.dmg - 1 + a.power * 3) : d.dmg) * (inDark() ? TUNE.darkDamageMult : 1));
     const force = d.force * (heavy ? 0.5 + a.power * 0.7 : 1);
     const decap = ambush || ((a.name === 'l3' || heavy || abom) && Math.random() < (d.decap || 0));
     const killed = e.takeHit(dmg, p.face, force, { decap, ambush, heavy, unblockable: abom }, G);
@@ -162,7 +162,22 @@ function hostCombat() {
 }
 
 function executable(e) {
-  return e.active && (e.hp <= 2 || e.broken > 0 || e.cower || ['patrol', 'idle', 'suspicious'].includes(e.state));
+  return e.active && (e.hp <= 2 || e.broken > 0 || e.cower || ['patrol', 'idle', 'suspicious'].includes(e.state) ||
+    (inDark() && e.hp <= Math.ceil(e.hp0 * TUNE.darkTakeHpShare)));   // in the dark you can take a wounded one mid-fight
+}
+// v0.5: light counts in every form.
+function inDark() { return G.form !== 'spore' && G.exposure < TUNE.darkLevel; }
+function playerLight() {
+  const p = G.player;
+  let lit = Math.max(Level.lightAt(p.cx, p.y + 6), Level.lightAt(p.cx, p.cy));
+  for (const e of G.enemies) if (e.active && e.inCone(p.cx, p.cy)) lit = 1;
+  return lit;
+}
+// Feeding cap: a cooldown after each meal, and at most N meals per area.
+function feedBlock(corpse) {
+  if (G.feedCd > 0) return 'cooldown';
+  if ((G.feedsByZone[corpse.zone] || 0) >= TUNE.maxFeedsPerZone) return 'zone';
+  return null;
 }
 function inReach(e, r = 30) {
   const p = G.player, f = (e.x - p.cx) * p.face;
@@ -182,6 +197,11 @@ function tryGrab() {
     return;
   }
   const corpse = G.enemies.find(e => !e.alive && e.fresh && !e.devoured && e.state === 'dead' && Math.abs(e.x + e.deadDir * 18 - p.cx) < 42);
+  if (corpse && feedBlock(corpse)) {
+    const why = feedBlock(corpse);
+    UI.say('SATED.', why === 'cooldown' ? `wait ${Math.ceil(G.feedCd)}s` : 'nothing more to gain here');
+    corpse.devoured = why === 'zone'; return;
+  }
   if (corpse) { p.state = 'feed'; G.feed = { e: corpse, t: 0, beat: 0 }; p.face = Math.sign(corpse.x + corpse.deadDir * 18 - p.cx) || p.face; }
 }
 
@@ -200,7 +220,9 @@ function updateFeed(dt) {
   if (f.t >= (p.form === 'abom' ? 0.6 : 1.0)) {
     Sfx.play('feed'); FX.stop(0.08);
     f.e.devoured = true;
-    p.hp = Math.min(p.maxHp, p.hp + (p.form === 'host' ? 2 : 3));
+    p.hp = Math.min(p.maxHp, p.hp + (p.form === 'host' ? TUNE.heal.feedHost : TUNE.heal.feedLater));
+    G.feedCd = TUNE.feedCooldown;
+    G.feedsByZone[f.e.zone] = (G.feedsByZone[f.e.zone] || 0) + 1;
     FX.flash(p.cx, p.cy, 60, 0.5, COL.alienRGB, 0.3);
     G.flags.fed = true;
     p.state = 'move'; G.feed = null;
@@ -242,7 +264,7 @@ function updateExec(dt) {
       FX.splat(e.x - p.face * 4, e.y - 44, -p.face, 1.4);
       e.headless = true;
       e.state = 'held';
-      p.hp = Math.min(p.maxHp, p.hp + 3);
+      p.hp = Math.min(p.maxHp, p.hp + TUNE.heal.exec);
       G.flags.exec = true;
       G.onKill(e, { exec: true });
     });
@@ -292,7 +314,7 @@ function newGame() {
   G.form = 'spore';
   G.player = new Player(START.x, START.y);
   G.checkpoint = { ...START };
-  G.flags = {}; G.tutIndex = 0; G.seq = null; G.exec = null; G.feed = null; G.time = 0; G.mut = null; G.launch = null;
+  G.flags = {}; G.feedCd = 0; G.feedsByZone = {}; G.tutIndex = 0; G.seq = null; G.exec = null; G.feed = null; G.time = 0; G.mut = null; G.launch = null;
   G.camX = 0; G.camY = 0; G.lastAlarm = -99;
   UI.radio('SECTOR 1: CONTAINMENT BREACH.', 1.2);
   UI.radio('SPORE SAMPLE UNACCOUNTED FOR.', 2.2);
@@ -301,7 +323,7 @@ function newGame() {
 function respawn() {
   const p = G.player, f = G.flags;
   FX.parts = FX.parts.filter(q => q.kind === 'head'); FX.red = 0; FX.zoomTarget = 0; FX.emitters.length = 0;
-  G.state = 'play';
+  G.state = 'play'; G.feedCd = 0;
   if (G.form !== 'spore' && (G.checkpoint.zone || 2) >= 4) {
     p.reset(G.checkpoint.x, 288, G.checkpoint.hp); p.face = G.checkpoint.face;
     respawnActs(G.checkpoint);
@@ -619,13 +641,15 @@ function updateHostPlay(dt) {
   p.update(dt);
   if (p.state === 'dodge') G.flags.dodged = true;
   for (const e of G.enemies) e.update(dt, p, G);
+  G.exposure = playerLight();   // v0.5: light is live in every form (was always 0 after the spore)
+  G.feedCd = Math.max(0, G.feedCd - dt);
   hostCombat();
-  G.exposure = 0;
   if (p.form === 'host' && !G.flags.cleared) updateHostTutorial(); else actsTutorial();
   updateAmbush(dt);
   updateActs(dt);
   if (!G.flags.hostIntro) {
     G.flags.hostIntro = true;
+    UI.card('YOU WEAR DR. HALE NOW', ['KEPT: CLING. SPACE at a wall, W / S to climb.', 'KEPT: SHADOW. In the dark they notice you 1s later.', 'Stay in the dark: +50% damage, and E takes the wounded.']);
     UI.radio('[CTRL] Hale, you are NOT cleared for Sector 4. Hale?', 2);
   }
   if (p.hp <= 0) {
@@ -958,7 +982,7 @@ function frame(now) {
   updateCamera();
   renderWorld(); present();
   if (G.state === 'end') drawEndScreen();
-  else UI.draw(sctx, K, OX, OY, { objective: G.state === 'play' || G.state === 'dead' ? currentObjective() : null, player: G.player, time: G.time, exposure: G.exposure, camX: G.camX, camY: G.camY, form: G.form, enemies: G.boss ? G.enemies.concat([G.boss]) : G.enemies, boss: G.boss, unmasked: G.enemies.some(e => e.alive && e.state === 'alert') });
+  else UI.draw(sctx, K, OX, OY, { objective: G.state === 'play' || G.state === 'dead' ? currentObjective() : null, player: G.player, time: G.time, exposure: G.exposure, feedCd: G.feedCd, camX: G.camX, camY: G.camY, form: G.form, enemies: G.boss ? G.enemies.concat([G.boss]) : G.enemies, boss: G.boss, unmasked: G.enemies.some(e => e.alive && e.state === 'alert') });
   if (G.state === 'dead') {
     sctx.fillStyle = `rgba(0,0,0,${Math.min(1, G.deadT / 1.4)})`; sctx.fillRect(OX, OY, VW * K, VH * K);
   }

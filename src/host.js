@@ -13,21 +13,21 @@ const ATK_HOST = {
   heavy: { dur: 0.52, hit: 0.07, range: 44, dmg: 3, force: 7, lunge: 4.6, stop: 0.16, shake: 0.65, a: [-3.0, -3.0, -0.3], snd: 'hitHeavy', decap: 0.8 },
 };
 const ATK_CHOIR = {
-  l1: { ...ATK_HOST.l1, dur: 0.26, range: 36 },
-  l2: { ...ATK_HOST.l2, dur: 0.26, range: 36 },
+  l1: { ...ATK_HOST.l1, dur: 0.26, range: 36, dmg: 2 },
+  l2: { ...ATK_HOST.l2, dur: 0.26, range: 36, dmg: 2 },
   l3: { ...ATK_HOST.l3, dur: 0.42, range: 42, dmg: 3 },
   heavy: { ...ATK_HOST.heavy, range: 52, dmg: 4 },
 };
 const ATK_ABOM = {
-  l1: { dur: 0.34, hit: 0.11, range: 50, dmg: 2, force: 4.5, lunge: 2.2, stop: 0.08, shake: 0.35, a: [0.3, 1.2, -2.0], snd: 'hitHeavy', next: 'l2', decap: 0.25 },
-  l2: { dur: 0.34, hit: 0.11, range: 50, dmg: 2, force: 4.5, lunge: 2.2, stop: 0.08, shake: 0.35, a: [-2.0, -2.7, 0.6], snd: 'hitHeavy', next: 'l3', decap: 0.25 },
+  l1: { dur: 0.34, hit: 0.11, range: 50, dmg: 3, force: 4.5, lunge: 2.2, stop: 0.08, shake: 0.35, a: [0.3, 1.2, -2.0], snd: 'hitHeavy', next: 'l2', decap: 0.25 },
+  l2: { dur: 0.34, hit: 0.11, range: 50, dmg: 3, force: 4.5, lunge: 2.2, stop: 0.08, shake: 0.35, a: [-2.0, -2.7, 0.6], snd: 'hitHeavy', next: 'l3', decap: 0.25 },
   l3: { dur: 0.52, hit: 0.2, range: 58, dmg: 4, force: 9, lunge: 3.6, stop: 0.16, shake: 0.7, a: [0, -3.1, -0.3], snd: 'hitHeavy', decap: 0.7 },
   heavy: { dur: 0.6, hit: 0.16, range: 0, dmg: 0, force: 0, lunge: 0, stop: 0.2, shake: 0.9, a: [-3.0, -3.0, 0.4], snd: 'slam', slam: true },
 };
 const FORMS = {
-  host: { w: 12, h: 40, maxHp: 10, spd: 1.6, atk: ATK_HOST },
-  choir: { w: 14, h: 42, maxHp: 14, spd: 1.75, atk: ATK_CHOIR },
-  abom: { w: 20, h: 62, maxHp: 22, spd: 1.55, atk: ATK_ABOM },
+  host: { w: 12, h: 40, maxHp: TUNE.formHp.host, spd: 1.6, atk: ATK_HOST },
+  choir: { w: 14, h: 42, maxHp: TUNE.formHp.choir, spd: 1.75, atk: ATK_CHOIR },
+  abom: { w: 20, h: 62, maxHp: TUNE.formHp.abom, spd: 1.55, atk: ATK_ABOM },
 };
 const ATK = ATK_HOST; // kept for anything that still refers to it
 const CHARGE_MAX = 0.7;
@@ -46,7 +46,7 @@ class Host {
       x: x - this.w / 2, y: footY - this.h, vx: 0, vy: 0, face: 1, hp: hp ?? 6, inv: 0, t: 0, walk: 0,
       moving: false, state: 'move', atk: null, queued: false, charge: 0, dodgeT: 0, dodgeCd: 0, dodgeDir: 1,
       hurtT: 0, visible: true, armAng: 0, smear: null, ribs: 0.15, kneel: 0, ghosts: [], stepT: 0,
-      armed: false, weapon: 'none', iHold: 0, whip: null, screamCd: 0, screamT: 0, dashT: 0, dashCd: 0, dashHit: null,
+      armed: false, weapon: 'none', iHold: 0, whip: null, screamCd: 0, screamT: 0, dashT: 0, dashCd: 0, dashHit: null, lashCd: 0, qHold: 0, lockedQ: 0,
       maw: 0, drawOverride: null, grip: null, burnT: 0,
     });
     this.hp = Math.min(this.hp, this.maxHp);
@@ -96,6 +96,8 @@ class Host {
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.screamCd = Math.max(0, this.screamCd - dt);
     this.dashCd = Math.max(0, this.dashCd - dt);
+    this.lashCd = Math.max(0, this.lashCd - dt);
+    this.lockedQ = Math.max(0, this.lockedQ - dt);
     for (const g of this.ghosts) g.a -= dt * 4;
     this.ghosts = this.ghosts.filter(g => g.a > 0);
     if (this.smear) { this.smear.a -= dt * 7; if (this.smear.a <= 0) this.smear = null; }
@@ -105,6 +107,7 @@ class Host {
     if (this.burnT > 0 && Math.random() < 0.5) FX.fire(this.cx + rand(-6, 6), this.cy, { n: 1, spd: 1 });
 
     // gravity and floor
+    if (this.state === 'cling') { this.updateCling(dt); return; }
     this.vy = Math.min(this.vy + 0.3, 7);
     if (this.moveY(this.vy)) this.vy = 0;
     if (this.state === 'locked' || this.state === 'feed') { this.vx *= 0.7; this.moveX(this.vx); this.moving = false; return; }
@@ -119,11 +122,17 @@ class Host {
       this.atk = null; this.smear = null; this.charge = 0; this.chargeFull = false; this.screamReady = false;
       Sfx.play('whoosh');
     }
-    // The doctor's body has no special: swallow Q/H presses so none is buffered into a later form (playtest: "hold H works on the doctor").
-    if (this.form === 'host') Input.consume('ability');
-    if (canAct && this.form !== 'host' && Input.take('ability')) {
-      if (this.form === 'choir') { this.state = 'ihold'; this.iHold = 0; this.atk = null; this.smear = null; }
-      else if (this.dashCd <= 0) this.startDash();
+    // Q is a mutant power. The doctor's body is too weak for it: say so instead of doing nothing
+    // (playtest: "hold H did something odd on the doctor"). It unlocks with the Choir Stone.
+    if (this.form === 'host') { if (Input.take('ability')) { this.lockedQ = 1.6; G.flags.triedQ = true; } }
+    else if (canAct && Input.take('ability')) {
+      // choir: tap = lash, hold = scream.  abomination: tap = lash (kept from the Choir), hold = charge.
+      this.state = 'ihold'; this.iHold = 0; this.atk = null; this.smear = null;
+    }
+    // Cling (kept from the spore): Space at a wall grabs on.
+    if (canAct && this.state === 'move' && Input.hit('jump')) {
+      const dir = ix || this.face;
+      if (this.touching(dir > 0 ? 'right' : 'left')) { Input.consume('jump'); this.startCling(dir); }
     }
 
     switch (this.state) {
@@ -177,11 +186,16 @@ class Host {
         if (this.dodgeT <= 0) { this.state = 'move'; this.vx *= 0.3; }
         break;
       }
-      // --- choir: tap I = lash, hold I = scream ---
+      // --- Q: tap = lash.  hold = scream (choir) / charge (abomination) ---
       case 'ihold': {
         this.iHold += dt;
         this.vx = approach(this.vx, ix * this.spd * 0.4, 0.3);
         if (ix) this.face = ix;
+        if (this.form === 'abom') {
+          if (this.iHold >= 0.22) { if (this.dashCd <= 0) this.startDash(); else this.state = 'move'; }
+          else if (!Input.held('ability')) { if (this.lashCd <= 0) { this.lashCd = TUNE.lashCooldown; this.startWhip(); } else this.state = 'move'; }
+          break;
+        }
         if (this.iHold > 0.4 && !this.screamReady && this.screamCd <= 0) { this.screamReady = true; Sfx.play('whisper'); }
         if (!Input.held('ability')) {
           const ready = this.screamReady; this.screamReady = false;
@@ -244,6 +258,31 @@ class Host {
     Sfx.play('whip');
   }
 
+  // Cling, kept from the spore: hang on a wall, W/S to climb, Space or A/D away to let go.
+  startCling(dir) {
+    this.state = 'cling'; this.clingDir = dir; this.face = dir; this.vx = 0; this.vy = 0;
+    this.atk = null; this.smear = null; this.charge = 0;
+    G.flags.clung = true; Sfx.play('wet');
+  }
+  updateCling(dt) {
+    const dir = this.clingDir, side = dir > 0 ? 'right' : 'left';
+    const ix = (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0);
+    const iy = (Input.held('down') ? 1 : 0) - (Input.held('up') ? 1 : 0);
+    this.moving = iy !== 0; if (iy) this.walk += dt * 6;
+    this.armAng = lerp(this.armAng, -2.4 + Math.sin(this.walk) * 0.3, 0.3);
+    const leave = Input.take('jump') || ix === -dir || Input.take('dodge');
+    if (leave) {                                   // kick off the wall
+      this.state = 'move'; this.vy = -3.2; this.vx = -dir * 2.2; this.face = -dir; return;
+    }
+    const sp = TUNE.clingClimb * (this.form === 'abom' ? 0.8 : 1);
+    if (iy && this.moveY(iy * sp)) { if (iy > 0) { this.state = 'move'; return; } }
+    if (!this.touching(side)) {
+      if (iy < 0) { this.vy = -2.6; this.moveX(dir * 3); }   // reached the top: haul up over the edge
+      this.state = 'move'; return;
+    }
+    if (Input.take('light')) { this.state = 'move'; this.startAttack('l1'); }
+  }
+
   startDash() {
     this.state = 'dash'; this.dashT = 0.42; this.dashCd = 1.3; this.dashHit = new Set();
     this.atk = null; this.smear = null;
@@ -274,6 +313,12 @@ class Host {
     const charging = this.state === 'charge';
     const jx = charging ? rand(-1, 1) * Math.min(1, this.charge / CHARGE_MAX) : this.state === 'ihold' && this.iHold > 0.4 ? rand(-1, 1) : 0;
     if (this.form === 'abom') {
+      if (this.whip) {                             // the Choir's tendril, kept: it lashes from the shoulder
+        const w = this.whip, a = { x: this.cx - this.face * 4, y: this.y + 10 };
+        const k = w.t < 0.11 ? easeOut(w.t / 0.11) : Math.max(0, 1 - (w.t - 0.11) / 0.25);
+        const tgt = w.target && w.hit ? { x: w.target.x, y: w.target.chestY ?? w.target.y - 30 } : { x: w.tx, y: w.ty };
+        drawTendril(ctx, a.x - cx, a.y - cy, lerp(a.x, tgt.x, k) - cx, lerp(a.y, tgt.y, k) - cy, this.t, 1);
+      }
       drawAbom(ctx, this, this.cx - cx, this.footY - cy, { armAng: this.armAng, smear: this.smear, kneel: this.kneel, jx, flash: this.hurtT > 0.17, maw: this.maw, slam: charging ? Math.min(1, this.charge / CHARGE_MAX) : 0 });
     } else {
       if (this.form === 'choir') this.drawTendrils(ctx, cx, cy);
@@ -324,6 +369,8 @@ class Host {
 Host.prototype.overlaps = Player.prototype.overlaps;
 Host.prototype.moveX = Player.prototype.moveX;
 Host.prototype.moveY = Player.prototype.moveY;
+Host.prototype.solid = Player.prototype.solid;
+Host.prototype.touching = Player.prototype.touching;
 
 // A fleshy rope from (x0,y0) to (x1,y1) that ripples, ending in a toothed mouth.
 function drawTendril(c, x0, y0, x1, y1, t, mouth = 0.4) {

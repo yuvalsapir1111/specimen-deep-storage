@@ -38,6 +38,13 @@ actsResetWorld();
 // Enemies for zones 10+. Zone numbers are encounters: 10/11 containment entry, 12 fan hall, 13 gauntlet,
 // 15 surgeons, 20 hangar squad, 22 the last line, (21 is the Juggernaut, kept apart in G.boss).
 function spawnActEnemies() {
+  // v0.5 power curve: the later the zone, the tougher the crew (+1 HP)
+  return spawnActEnemiesBase().map(e => {
+    if (TUNE.lateZoneHp.includes(e.zone)) { e.hp0 += 1; e.hp += 1; }
+    return e;
+  });
+}
+function spawnActEnemiesBase() {
   return [
     // 10: a riot shield, and a rifle behind it - teaches the lash
     new Enemy('riot', C(316), { state: 'idle', face: -1, zone: 10 }),
@@ -605,6 +612,7 @@ function mutateChoir(m, p, t, once) {
     if (t > 7.4) {
       G.state = 'play'; G.mut = null; FX.zoomTarget = 0;
       p.state = 'move'; p.inv = 0.5; p.hp = p.maxHp;
+      UI.card('CHOIR', ['NEW: Q unlocked. Tap Q = LASH, hold Q = SCREAM.', 'KEPT: CLING (SPACE at a wall) and SHADOW.', 'KEPT: take (E) and dodge (SHIFT).']);
       stoneLamp.mult = 0.25;
       Level.setDoor(Level.DOOR.ARCH_OUT, true);
       G.checkpoint = { x: C(290), hp: p.maxHp, face: 1, zone: 10, form: 'choir' };
@@ -661,6 +669,7 @@ function mutateAbom(m, p, t, once) {
     if (t > 7.2) {
       G.state = 'play'; G.mut = null; FX.zoomTarget = 0;
       p.state = 'move'; p.inv = 0.5; p.hp = p.maxHp;
+      UI.card('ABOMINATION', ['NEW: hold Q = CHARGE through anything.', 'KEPT: tap Q = LASH (4s cooldown). Lash lamps to make dark.', 'KEPT: CLING (SPACE at a wall), SHADOW, take (E), dodge (SHIFT).']);
       Level.setDoor(Level.DOOR.HANGAR, true);
       G.checkpoint = { x: C(440), hp: p.maxHp, face: 1, zone: 20, form: 'abom' };
       UI.radio('[CTRL] Theatre is dark. Theatre, respond- what is that NOISE-', 0.6);
@@ -737,7 +746,7 @@ function execChoir(x, dt) {
       FX.chunk(e.x, e.y - 34, -p.face * rand(1, 2), -6, 'torso', { face: e.kind === 'spec' ? 2 : 1 });
       FX.splat(e.x, e.y - 30, -p.face, 1.3);
       e.halved = true;
-      p.hp = Math.min(p.maxHp, p.hp + 4);
+      p.hp = Math.min(p.maxHp, p.hp + TUNE.heal.execChoir);
       G.flags.exec_choir = true; G.flags.execCount = (G.flags.execCount || 0) + 1;
       G.onKill(e, { exec: true });
     });
@@ -774,7 +783,7 @@ function execAbom(x, dt) {
     once('gone', () => {
       Sfx.play('swallow'); FX.stop(0.15); FX.shake(0.5);
       e.alive = false; e.state = 'dead'; e.gone = true; e.devoured = true; e.fresh = false; e.speech = null;
-      p.hp = Math.min(p.maxHp, p.hp + 5);
+      p.hp = Math.min(p.maxHp, p.hp + TUNE.heal.execAbom);
       G.flags.exec_abom = true; G.flags.execCount = (G.flags.execCount || 0) + 1;
       G.onKill(e, { exec: true });
       FX.burst(mx, my, { n: 30, col: COL.blood, spd: 3, ang: -Math.PI / 2, spread: 1 });
@@ -812,7 +821,7 @@ function execBoss(x, dt) {
   } else {
     once('end', () => {
       Sfx.play('swallow'); Sfx.play('roar'); FX.stop(0.3); FX.white = 0.3; FX.shake(1);
-      p.hp = p.maxHp; G.flags.execCount = (G.flags.execCount || 0) + 1; G.flags.kills = (G.flags.kills || 0) + 1;
+      p.hp = Math.min(p.maxHp, p.hp + TUNE.heal.abomFinisher); G.flags.execCount = (G.flags.execCount || 0) + 1; G.flags.kills = (G.flags.kills || 0) + 1;
       UI.say('NOTHING LEFT.', '');
     });
     x.pilot = null;
@@ -916,7 +925,7 @@ function actsTutorial() {
   if (near.some(e => e.flameWind > 0 || e.flameT > 0) && !f.dodged) { UI.say('FIRE.', 'SHIFT'); return; }
   if (p.form === 'abom') {
     if (b && !b.broken && !b.dead && b.state !== 'enter') { UI.say(f.bossPhase2 ? 'FINISH IT.' : 'BEHIND IT.', ''); return; }
-    if (fighting && !f.dashed) { UI.say('CHARGE.', 'Q'); return; }
+    if (fighting && !f.dashed) { UI.say('CHARGE.', 'hold Q'); return; }
     if (near.filter(e => e.state === 'alert').length >= 2 && !f.slammed) { UI.say('SLAM.', 'hold RIGHT CLICK'); return; }
     if (f.launchOpen && !G.launch) {   // playtest: the last button wasn't clear. Always point at it and name the key.
       const at = p.cx > C(606) && p.cx < C(612);
