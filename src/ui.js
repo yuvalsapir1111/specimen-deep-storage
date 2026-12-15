@@ -126,26 +126,30 @@ const UI = {
     const p = game.player;
     const font = (px, w = 'bold') => `${w} ${Math.round(px * k)}px "Courier New", monospace`;
 
-    // --- health: a vein in a glass tube, now labelled (playtest: nobody read it as health) ---
-    const hx = ox + 26 * k, hy = oy + 10 * k, hw = 64 * k, hh = 8 * k;
+    // --- health: a blood vein in a glass tube. Red so it reads as health; the number beside it (Omer 15.12) ---
+    const hx = ox + 8 * k, hy = oy + 10 * k, hw = 64 * k, hh = 8 * k;
     if (this.lastHp !== undefined && p.hp !== this.lastHp && p.maxHp === this.lastMax) this.hpFlash = { good: p.hp > this.lastHp, t: 0.45 };
+    if (this.lastMax !== p.maxHp) this.hpTrail = p.hp;
     this.lastHp = p.hp; this.lastMax = p.maxHp;
-    s.font = font(8); s.textAlign = 'left'; s.textBaseline = 'middle';
-    s.fillStyle = '#e8e2d0'; s.fillText('♥', ox + 8 * k, hy + hh / 2);
-    s.font = font(6); s.fillText('HP', ox + 16 * k, hy + hh / 2);
-    s.fillStyle = 'rgba(0,0,0,0.6)'; s.fillRect(hx - 2 * k, hy - 2 * k, hw + 4 * k, hh + 4 * k);
-    s.strokeStyle = '#7d8a6a'; s.lineWidth = Math.max(1, k * 0.8); s.strokeRect(hx - 2 * k, hy - 2 * k, hw + 4 * k, hh + 4 * k);
     const frac = clamp(p.hp / p.maxHp, 0, 1);
-    const pulse = 0.75 + 0.25 * Math.sin(game.time * (frac < 0.4 ? 12 : 4));
-    s.fillStyle = `rgba(${COL.alienRGB},${pulse})`; s.fillRect(hx, hy, hw * frac, hh);
-    s.fillStyle = 'rgba(30,60,0,0.6)';
+    this.hpTrail = Math.max(p.hp, (this.hpTrail ?? p.hp) - 0.04 * p.maxHp * 0.25);   // lost blood drains away slowly
+    const trail = clamp(this.hpTrail / p.maxHp, 0, 1);
+    s.fillStyle = 'rgba(8,0,0,0.7)'; s.fillRect(hx - 2 * k, hy - 2 * k, hw + 4 * k, hh + 4 * k);
+    s.strokeStyle = 'rgba(150,60,55,0.85)'; s.lineWidth = Math.max(1, k * 0.8); s.strokeRect(hx - 2 * k, hy - 2 * k, hw + 4 * k, hh + 4 * k);
+    s.fillStyle = 'rgba(110,10,14,0.85)'; s.fillRect(hx, hy, hw * trail, hh);          // the drained part, dark
+    const pulse = 0.8 + 0.2 * Math.sin(game.time * (frac < 0.35 ? 12 : 3));
+    const gr = s.createLinearGradient(0, hy, 0, hy + hh);
+    gr.addColorStop(0, `rgba(255,96,80,${pulse})`); gr.addColorStop(0.5, `rgba(214,24,30,${pulse})`); gr.addColorStop(1, `rgba(120,6,12,${pulse})`);
+    s.fillStyle = gr; s.fillRect(hx, hy, hw * frac, hh);
+    s.fillStyle = 'rgba(40,0,0,0.65)';                                              // one notch per point
     for (let i = 1; i < p.maxHp; i++) s.fillRect(hx + hw * i / p.maxHp - k / 2, hy, k, hh);
-    s.fillStyle = 'rgba(255,255,255,0.25)'; s.fillRect(hx, hy + k, hw * frac, k);
-    if (this.hpFlash && this.hpFlash.t > 0) {   // red on damage, green on a heal
-      s.fillStyle = this.hpFlash.good ? `rgba(120,255,120,${this.hpFlash.t * 1.6})` : `rgba(255,50,40,${this.hpFlash.t * 1.6})`;
+    s.fillStyle = 'rgba(255,220,210,0.3)'; s.fillRect(hx, hy + k, hw * frac, k);   // glass highlight
+    if (this.hpFlash && this.hpFlash.t > 0) {   // white flash on damage, soft green on a heal
+      s.fillStyle = this.hpFlash.good ? `rgba(150,255,140,${this.hpFlash.t * 1.2})` : `rgba(255,235,230,${this.hpFlash.t * 1.4})`;
       s.fillRect(hx - 2 * k, hy - 2 * k, hw + 4 * k, hh + 4 * k);
     }
-    s.font = font(6); s.textAlign = 'left'; s.textBaseline = 'middle'; s.fillStyle = '#e8e2d0';
+    s.font = font(6); s.textAlign = 'left'; s.textBaseline = 'middle';
+    s.fillStyle = frac < 0.35 ? '#ff6a5a' : '#e8e2d0';
     s.fillText(`${Math.max(0, Math.ceil(p.hp))}/${p.maxHp}`, hx + hw + 5 * k, hy + hh / 2);
 
     // --- exposure / disguise ---
