@@ -10,7 +10,7 @@ const Input = (() => {
     // v0.4 layout (playtests: the old 4-cluster layout confused every tester):
     //   WASD move, Space leap, left click light, right click heavy, Shift dodge, E take/feed, Q special.
     // J / K / H / L stay as silent aliases for anyone used to them, but no prompt shows them any more.
-    jump: ['Space'], hunt: ['KeyE', 'KeyL'], restart: ['KeyR'],
+    jump: ['Space'], hunt: ['KeyE', 'KeyL'], restart: ['KeyR'], controls: ['Tab'],
     light: ['Mouse0', 'KeyJ'], heavy: ['Mouse2', 'KeyK'], dodge: ['ShiftLeft', 'ShiftRight'], ability: ['KeyQ', 'KeyH'],
   };
   const BUFFER = 9; // steps (0.15s)
@@ -19,8 +19,10 @@ const Input = (() => {
   let step = 0, lastTap = { dir: 0, step: -99 }, dodgeTap = { dir: 0, age: 99 };
   const tapDir = code => map.left.includes(code) ? -1 : map.right.includes(code) ? 1 : 0;
   let any = false;
+  const pressT = new Map();   // code -> time of its last press (ms), for prompts that teach once
   const press = code => {
     if (!down.has(code)) {
+      pressT.set(code, performance.now());
       pressed.add(code); age.set(code, 0);
       const d = tapDir(code);
       if (d) {
@@ -31,7 +33,7 @@ const Input = (() => {
     down.add(code); any = true;
   };
   addEventListener('keydown', e => {
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault();
     press(e.code);
   });
   addEventListener('keyup', e => down.delete(e.code));
@@ -50,6 +52,8 @@ const Input = (() => {
     // -1 / 1 if a direction was just double-tapped (buffered briefly), consuming it; 0 otherwise
     takeDodgeTap() { if (!TUNE.doubleTapDodge) return 0; if (dodgeTap.dir && dodgeTap.age <= BUFFER) { const d = dodgeTap.dir; dodgeTap = { dir: 0, age: 99 }; return d; } return 0; },
     anyHit: () => any,
+    // was this action pressed in the last `ms` milliseconds? (does not consume anything)
+    recent: (a, ms) => map[a].some(c => performance.now() - (pressT.get(c) || -1e9) < ms),
     consume(a) { map[a].forEach(c => { pressed.delete(c); age.delete(c); }); },
     endStep() {
       pressed.clear(); any = false; step++; dodgeTap.age++;

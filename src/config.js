@@ -43,7 +43,7 @@ function makeCanvas(w, h) {
 // TUNE: every balance / feel number added from playtests lives here (v0.4+).
 // Change these, not the game files.
 const TUNE = {
-  version: 'v0.5',
+  version: 'v0.6',
   // Rendering: cap the backing canvas so huge / high-DPI screens don't tank the frame rate.
   maxRenderScale: 3,        // max display pixels per game pixel (640x360 game -> at most 1920x1080 backing)
   // Screen flashes (1 = the old full-strength look)

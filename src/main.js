@@ -316,8 +316,6 @@ function newGame() {
   G.checkpoint = { ...START };
   G.flags = {}; G.feedCd = 0; G.feedsByZone = {}; G.tutIndex = 0; G.seq = null; G.exec = null; G.feed = null; G.time = 0; G.mut = null; G.launch = null;
   G.camX = 0; G.camY = 0; G.lastAlarm = -99;
-  UI.radio('SECTOR 1: CONTAINMENT BREACH.', 1.2);
-  UI.radio('SPORE SAMPLE UNACCOUNTED FOR.', 2.2);
 }
 
 function respawn() {
@@ -969,8 +967,8 @@ function frame(now) {
         G.enemies = G.enemies.filter(e => e.name !== 'Hale');
         startHost(140 * 16, 1, 6);
       } else {
-        UI.radio('SECTOR 1: CONTAINMENT BREACH.', 0.8);
-        UI.radio('SPORE SAMPLE UNACCOUNTED FOR.', 1.8);
+        // v0.6 story intro (playtest: "the game starts out of nowhere")
+        UI.showIntro(['Its ship came down in the desert. Something small survived.', 'They locked it in Cell 09, and parked its ship in the bay below.', 'Tonight its cage cracked. Get out. Get home.']);
       }
       Input.endStep();
     }

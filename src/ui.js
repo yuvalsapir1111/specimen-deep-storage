@@ -17,7 +17,24 @@ const UI = {
   URGENT: new Set(['HOME. PRESS E.', 'RUN.', 'FREEZE.', 'DODGE.', 'FIRE.', 'TOO BRIGHT.', 'POUNCE.', 'NOW. THE TANK.', 'TAKE IT.', 'FEED.']),
   pending: undefined,
   radioGap: 0,
+  // v0.6: a prompt that teaches a key shows until you use that key once while it's up, then never again
+  // this run (playtest: "hints are on screen all the time"). Reset on a new game.
+  learned: new Set(),
+  ALWAYS: new Set(['HOME. PRESS E.', 'TOO BRIGHT.']),
+  hintActions(hint) {
+    if (!hint) return [];
+    const h = ' ' + hint.toUpperCase() + ' ', out = [];
+    if (/RIGHT CLICK/.test(h)) out.push('heavy'); else if (/CLICK/.test(h)) out.push('light');
+    if (/SHIFT/.test(h)) out.push('dodge');
+    if (/[^A-Z]Q[^A-Z]/.test(h)) out.push('ability');
+    if (/[^A-Z]E[^A-Z]/.test(h)) out.push('hunt');
+    if (/SPACE/.test(h)) out.push('jump');
+    if (/[^A-Z]A \/ D[^A-Z]/.test(h)) out.push('left', 'right');
+    else if (/[^A-Z]W[^A-Z]/.test(h)) out.push('up');
+    return out;
+  },
   say(text, hint = '') {
+    if (this.learned.has(text) && !this.ALWAYS.has(text)) return;
     const cur = this.instinct;
     if (cur && cur.text === text && cur.hint === hint) { this.pending = undefined; return; }
     if (cur && cur.t < this.HOLD && !this.URGENT.has(text)) { this.pending = { text, hint }; return; }
@@ -27,11 +44,24 @@ const UI = {
     if (this.instinct && this.instinct.t < this.HOLD) { this.pending = null; return; }
     this.instinct = null; this.pending = undefined;
   },
-  radio(text, delay = 0) { this.queue.push({ text, delay }); },
-  reset() { this.instinct = null; this.pending = undefined; this.log.length = 0; this.queue.length = 0; this.radioGap = 0; },
+  radio(text, delay = 0) {
+    // v0.6: half the chatter. Only the newest waiting story line is kept, so the log never floods.
+    if (this.queue.length >= 1) this.queue.length = 0;
+    this.queue.push({ text, delay });
+  },
+  intro: null,
+  showIntro(lines) { this.intro = { lines, t: 0 }; },
+  reset() { this.learned.clear(); this.intro = null; this.instinct = null; this.pending = undefined; this.log.length = 0; this.queue.length = 0; this.radioGap = 0; },
 
   update(dt) {
-    if (this.instinct) this.instinct.t += dt;
+    if (this.instinct) {
+      this.instinct.t += dt;
+      const acts = this.hintActions(this.instinct.hint);
+      if (acts.length && acts.some(a => Input.recent(a, 400))) this.learned.add(this.instinct.text);
+    }
+    if (typeof G !== 'undefined' && G.form !== this.formSeen) { if (this.formSeen && G.form !== 'spore') this.newPowerT = 8; this.formSeen = G.form; }
+    this.newPowerT = Math.max(0, (this.newPowerT || 0) - dt);
+    if (this.intro) { this.intro.t += dt; if (this.intro.t > 9 || (this.intro.t > 0.6 && Input.anyHit())) this.intro = null; }
     if (this.hpFlash) this.hpFlash.t = Math.max(0, this.hpFlash.t - dt);
     this.objT = (this.objT || 0) + dt;
 
@@ -42,10 +72,11 @@ const UI = {
     // radio: one line at a time, a few seconds apart, so the log never floods
     this.radioGap -= dt;
     for (const q of this.queue) q.delay -= dt;
-    if (this.queue.length && this.queue[0].delay <= 0 && this.radioGap <= 0) {
+    const fighting = typeof G !== 'undefined' && G.enemies && G.enemies.some(e => e.alive && e.state === 'alert');
+    if (this.queue.length && this.queue[0].delay <= 0 && this.radioGap <= 0 && !fighting) {
       const q = this.queue.shift();
       this.log.push({ text: q.text, t: 0 });
-      if (this.log.length > 3) this.log.shift();
+      if (this.log.length > 2) this.log.shift();
       Sfx.play('radio');
       this.radioGap = 3;
     }
@@ -58,37 +89,61 @@ const UI = {
     choir: [['SPACE', 'climb', '', 'clung'], ['SHIFT', 'dodge', '', 'dodged'], ['E', 'take', '', 'exec'], ['Q', 'lash', 'new', 'whipped'], ['hold Q', 'scream', 'new', 'screamed']],
     abom: [['SPACE', 'climb', '', 'clung'], ['SHIFT', 'dodge', '', 'dodged'], ['E', 'take', '', 'exec'], ['Q', 'lash', 'kept', 'abomLash'], ['hold Q', 'charge', 'new', 'dashed']],
   },
-  drawAbilityBar(s, k, ox, oy, game, font) {
-    const p = game.player, list = this.ABILITIES[game.form], t = game.time;
-    if (this.barForm !== game.form) { this.barForm = game.form; this.barT = t; }
-    const flare = Math.max(0, 1 - (t - this.barT) / 2.5);        // the whole bar flares when the body changes
-    const sw = 46 * k, sh = 26 * k, gap = 4 * k, x0 = ox + 8 * k, y0 = oy + (VH - 34) * k;
-    s.save(); s.textAlign = 'center'; s.textBaseline = 'middle';
-    list.forEach(([key, name, tag, flag], i) => {
-      const x = x0 + i * (sw + gap), y = y0;
-      const fresh = tag && tag !== 'lock' && !(flag && G.flags[flag]);
-      const locked = tag === 'lock';
-      const cd = name === 'scream' ? p.screamCd / 5 : name === 'charge' ? p.dashCd / 1.3 : name === 'lash' && game.form === 'abom' ? p.lashCd / TUNE.lashCooldown : 0;
-      const tc = tag === 'new' ? '255,210,80' : '190,140,255';
-      const glow = fresh ? 0.55 + 0.45 * Math.sin(t * 6) : 0;
-      if (fresh || flare > 0) { s.shadowColor = `rgba(${fresh ? tc : '182,255,58'},0.9)`; s.shadowBlur = (8 * Math.max(glow, flare)) * k; }
-      s.fillStyle = locked ? 'rgba(20,20,20,0.6)' : 'rgba(6,10,4,0.72)'; s.fillRect(x, y, sw, sh);
-      s.shadowBlur = 0;
-      s.strokeStyle = fresh ? `rgba(${tc},${0.6 + 0.4 * glow})` : locked ? 'rgba(120,120,120,0.5)' : `rgba(150,200,90,${0.45 + 0.5 * flare})`;
-      s.lineWidth = Math.max(1, k * (fresh ? 1.4 : 0.8)); s.strokeRect(x, y, sw, sh);
-      if (cd > 0) { s.fillStyle = 'rgba(0,0,0,0.55)'; s.fillRect(x, y, sw, sh * Math.min(1, cd)); }
-      s.font = font(7); s.fillStyle = locked ? (p.lockedQ > 0 ? '#ff8a6a' : '#777') : '#f2ecd8';
-      s.fillText(locked ? 'Q 🔒' : key, x + sw / 2, y + 9 * k);
-      s.font = font(5.5); s.fillStyle = locked ? (p.lockedQ > 0 ? '#ff8a6a' : '#666') : 'rgba(200,220,170,0.9)';
-      s.fillText(locked ? (p.lockedQ > 0 ? 'mutate first' : 'locked') : name, x + sw / 2, y + 19 * k);
-      if (fresh) {                                              // NEW / KEPT tag sits on the top edge
-        s.font = font(5); const tw = s.measureText(tag.toUpperCase()).width + 4 * k;
-        s.fillStyle = `rgb(${tc})`; s.fillRect(x + sw / 2 - tw / 2, y - 4 * k, tw, 7 * k);
-        s.fillStyle = '#120a00'; s.fillText(tag.toUpperCase(), x + sw / 2, y - 0.5 * k);
+  // Hold TAB: every control for the body you're in. NEW (gold) / KEPT (purple) tags until used once.
+  drawControls(s, k, ox, oy, game, font) {
+    const p = game.player, f = G.flags;
+    const rows = [['W A S D', 'move'], ['LEFT CLICK', 'attack'], ['hold RIGHT CLICK', 'heavy']];
+    if (game.form === 'spore') rows.push(['SPACE', 'leap / drop'], ['E', 'pounce on a human']);
+    else for (const [key, name, tag, flag] of this.ABILITIES[game.form]) {
+      const label = { climb: 'cling to a wall (W / S to climb)', dodge: 'dodge', take: 'take / feed (hold)', lash: game.form === 'abom' ? 'lash (W + Q: lash a light)' : 'lash (W + Q: lash a light)', scream: 'scream', charge: 'charge through anything', locked: 'special: LOCKED, mutate first' }[name] || name;
+      rows.push([key, label, tag === 'lock' ? 'lock' : tag && !(flag && f[flag]) ? tag : '']);
+    }
+    const notes = game.form === 'spore' ? ['Stay in the dark. Light gives you away.']
+      : ['IN DARK: you hit harder, E takes the wounded,', 'and they notice you later. IN LIGHT they see you from far.'];
+    const w = 250 * k, rh = 11 * k, h = (26 + rows.length * 11 + notes.length * 9 + 6) * k;
+    const x0 = ox + (VW / 2) * k - w / 2, y0 = oy + (VH / 2) * k - h / 2;
+    s.save();
+    s.fillStyle = 'rgba(0,0,0,0.45)'; s.fillRect(ox, oy, VW * k, VH * k);
+    s.fillStyle = 'rgba(8,10,6,0.92)'; s.fillRect(x0, y0, w, h);
+    s.strokeStyle = 'rgba(150,200,90,0.8)'; s.lineWidth = Math.max(1, k); s.strokeRect(x0, y0, w, h);
+    s.font = font(8); s.textAlign = 'center'; s.textBaseline = 'top'; s.fillStyle = '#e8e2d0';
+    s.fillText({ spore: 'SPORE', host: 'DR. HALE', choir: 'CHOIR', abom: 'ABOMINATION' }[game.form] + ' · CONTROLS', x0 + w / 2, y0 + 7 * k);
+    rows.forEach(([key, label, tag], i) => {
+      const y = y0 + (22 + i * 11) * k;
+      s.font = font(6); s.textBaseline = 'top';
+      const kw = s.measureText(key).width + 6 * k, kx = x0 + 92 * k - kw;
+      s.fillStyle = tag === 'lock' ? 'rgba(90,90,90,0.6)' : 'rgba(150,200,90,0.18)'; s.fillRect(kx, y - k, kw, 9 * k);
+      s.strokeStyle = tag === 'lock' ? '#666' : 'rgba(150,200,90,0.7)'; s.strokeRect(kx, y - k, kw, 9 * k);
+      s.textAlign = 'center'; s.fillStyle = tag === 'lock' ? '#888' : '#f2ecd8'; s.fillText(key, kx + kw / 2, y);
+      s.textAlign = 'left'; s.fillStyle = tag === 'lock' ? '#888' : '#cfd8b8'; s.fillText(label, x0 + 98 * k, y);
+      if (tag === 'new' || tag === 'kept') {
+        const tw = s.measureText(label).width;
+        s.font = font(5); s.fillStyle = tag === 'new' ? '#ffd250' : '#be8cff';
+        s.fillText(tag.toUpperCase(), x0 + 102 * k + tw, y + k);
       }
     });
+    s.font = font(5.5, 'italic'); s.fillStyle = '#a8a08a'; s.textAlign = 'center';
+    notes.forEach((n, i) => s.fillText(n, x0 + w / 2, y0 + (26 + rows.length * 11 + i * 9) * k));
     s.restore();
   },
+  // The opening: three lines of story, any key skips.
+  drawIntro(s, k, ox, oy, font) {
+    const it = this.intro, a = Math.min(1, it.t * 1.5, (9 - it.t) / 1.2);
+    s.save(); s.globalAlpha = Math.max(0, a);
+    s.fillStyle = 'rgba(0,0,0,0.78)'; s.fillRect(ox, oy, VW * k, VH * k);
+    s.textAlign = 'center'; s.textBaseline = 'middle';
+    it.lines.forEach((ln, i) => {
+      const la = clamp((it.t - 0.4 - i * 1.3) * 1.5, 0, 1);
+      s.globalAlpha = Math.max(0, a) * la;
+      s.font = font(i === it.lines.length - 1 ? 11 : 8, i === it.lines.length - 1 ? 'bold' : 'italic');
+      s.fillStyle = i === it.lines.length - 1 ? COL.alien : '#d8d0c0';
+      s.fillText(ln, ox + (VW / 2) * k, oy + (VH / 2 - 22 + i * 18) * k);
+    });
+    s.globalAlpha = Math.max(0, a) * 0.6; s.font = font(5.5); s.fillStyle = '#9aa58a';
+    s.fillText('any key', ox + (VW / 2) * k, oy + (VH - 30) * k);
+    s.restore();
+  },
+
   draw(s, k, ox, oy, game) {
     const p = game.player;
     const font = (px, w = 'bold') => `${w} ${Math.round(px * k)}px "Courier New", monospace`;
@@ -141,15 +196,23 @@ const UI = {
     const obj = game.objective;
     if (obj) {
       if (obj.text !== this.objText) { this.objText = obj.text; this.objT = 0; }
-      const oyy = hy + hh + 15 * k;
-      s.font = font(6); s.textAlign = 'left'; s.textBaseline = 'top';
+      // v0.6 (Omer): bigger, with a gold quest badge so it reads as THE main mission
+      const oyy = hy + hh + 15 * k, bx = ox + 8 * k, br = 5.5 * k;
       const fresh = this.objT < 1.2 && Math.floor(this.objT * 6) % 2 === 0;
-      s.fillStyle = fresh ? '#ffffff' : '#e8e2d0';
-      s.fillText('▸ ' + obj.text, ox + 8 * k, oyy);
+      s.save();
+      s.shadowColor = 'rgba(255,200,60,0.9)'; s.shadowBlur = (4 + (this.objT < 2 ? 6 : 2 * Math.sin(game.time * 3) + 2)) * k;
+      s.fillStyle = '#f5c542'; s.beginPath(); s.arc(bx + br, oyy + br, br, 0, Math.PI * 2); s.fill();
+      s.shadowBlur = 0; s.fillStyle = '#2a1a00'; s.font = font(8); s.textAlign = 'center'; s.textBaseline = 'middle';
+      s.fillText('?', bx + br, oyy + br + 0.5 * k);
+      s.restore();
+      s.font = font(9); s.textAlign = 'left'; s.textBaseline = 'middle';
+      s.fillStyle = 'rgba(0,0,0,0.6)'; s.fillText(obj.text, bx + br * 2 + 5 * k + k, oyy + br + k);
+      s.fillStyle = fresh ? '#ffffff' : '#f3e9c8';
+      s.fillText(obj.text, bx + br * 2 + 5 * k, oyy + br);
       if (obj.why && this.objT < 7) {
         s.globalAlpha = Math.min(1, (7 - this.objT) / 1.5) * 0.85;
-        s.font = font(5, 'italic'); s.fillStyle = '#9aa58a';
-        s.fillText(obj.why, ox + 14 * k, oyy + 9 * k);
+        s.textBaseline = 'top'; s.font = font(6, 'italic'); s.fillStyle = '#a8a08a';
+        s.fillText(obj.why, bx + br * 2 + 5 * k, oyy + br * 2 + 3 * k);
         s.globalAlpha = 1;
       }
     }
@@ -248,12 +311,20 @@ const UI = {
     // --- ability bar, bottom left (v0.5b, replaces the KEPT/NEW pop-up nobody could read) ---
     // Every power this body has, with its key. A power that is NEW to this body (gold) or KEPT from the
     // last one (purple) glows with a tag until you use it once. When the body changes, the bar flares.
-    if (game.form !== 'spore' && G.state !== 'mutate') this.drawAbilityBar(s, k, ox, oy, game, font);
+    if (G.state === 'play' && Input.held('controls')) this.drawControls(s, k, ox, oy, game, font);
+    else if (G.state === 'play') {                     // a quiet reminder, top right
+      s.save(); s.font = font(6); s.textAlign = 'right'; s.textBaseline = 'top';
+      const fresh = this.newPowerT > 0;
+      s.fillStyle = fresh ? `rgba(255,210,80,${0.6 + 0.4 * Math.sin(game.time * 8)})` : 'rgba(200,200,180,0.45)';
+      s.fillText(fresh ? 'NEW POWER · hold TAB' : 'hold TAB · controls', ox + (VW - 8) * k, oy + 8 * k);
+      s.restore();
+    }
+    if (this.intro) this.drawIntro(s, k, ox, oy, font);
 
     // --- radio / system log, bottom right ---
     s.save();
     s.textAlign = 'right'; s.textBaseline = 'bottom';
-    s.font = font(7);
+    s.font = font(6, 'italic');   // v0.6: story is dim italic; instructions are bright and boxed
     let ly = oy + (VH - 10) * k;
     for (let i = this.log.length - 1; i >= 0; i--) {
       const l = this.log[i];
@@ -261,10 +332,11 @@ const UI = {
       const txt = l.text.slice(0, chars);
       const a = l.t > 7.5 ? Math.max(0, 1 - (l.t - 7.5) / 1.5) : 1;
       s.globalAlpha = a;
-      s.fillStyle = 'rgba(0,0,0,0.5)';
+      s.globalAlpha = a * 0.8;
+      s.fillStyle = 'rgba(0,0,0,0.4)';
       const w = s.measureText(txt).width;
       s.fillRect(ox + (VW - 10) * k - w - 3 * k, ly - 9 * k, w + 6 * k, 10 * k);
-      s.fillStyle = l.text.startsWith('[') ? COL.radio : '#c6d48a';
+      s.fillStyle = l.text.startsWith('[') ? 'rgba(170,175,160,0.9)' : 'rgba(190,200,150,0.9)';
       s.fillText(txt, ox + (VW - 10) * k, ly);
       ly -= 11 * k;
     }

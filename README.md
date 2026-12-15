@@ -17,6 +17,7 @@ Made by Yuval at OYO Studios.
 | Heavy attack (hold to crush) | Right click |
 | Dodge | Shift |
 | Special (mutant forms only): tap = lash, hold = scream (Choir) or charge (Abomination) | Q (W + Q lashes a light) |
+| Show all controls for your current body | hold Tab |
 | Restart | R |
 
 Click the game once so it gets keyboard focus. Best played on desktop with sound on.
