@@ -109,7 +109,11 @@ const TUNE = {
     takeHeal: 1,            // HP back from a silent takedown (E from behind / from the ceiling)
     feedHeal: 2,            // HP back from feeding on a body (6 s cooldown, 2 per area, like Level 1)
     noise: 200,
-    track: 170,             // px: alerted guards keep seeing the spore this close, even in the dark             // px: a fight wakes up the guards this close
+    track: 170,
+    smell: 72,              // px: a dog smells the spore this close, in the dark and inside a host
+    sniffTime: 1.6,         // seconds a dog needs to smell you through a host before it barks
+    dogRun: 1.9,            // a dog's run speed (guards 1.25)
+    dogHp: 2,             // px: alerted guards keep seeing the spore this close, even in the dark             // px: a fight wakes up the guards this close
     town: 0.62, mine: 0.74, // night overlay in town / inside the mine
   },
 };

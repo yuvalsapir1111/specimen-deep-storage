@@ -841,7 +841,7 @@ function renderWorld() {
   }
   for (const e of G.enemies) {
     if (!e.active) continue;
-    const x = Math.round(e.x - cx), y = Math.round(e.y - cy);
+    const x = Math.round(e.x - cx), y = Math.round(e.y - cy) + (e.kind === 'dog' ? 30 : 0);
     // "broken" marker: this one can be taken (execution)
     if (G.form !== 'spore' && G.state === 'play' && e.state !== 'patrol' && e.state !== 'idle' && executable(e) && Math.abs(e.x - p.cx) < 80) {
       const pulse = 0.5 + 0.5 * Math.sin(G.time * 12);

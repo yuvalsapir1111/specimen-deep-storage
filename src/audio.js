@@ -112,6 +112,8 @@ const Sfx = (() => {
     gush() { for (let i = 0; i < 8; i++) noise(0.12, 'lowpass', rand(500, 1100), 4, 0.3, i * 0.09); },
     bone() { for (let i = 0; i < 3; i++) { noise(0.03, 'highpass', 3000, 1, 0.7, i * 0.03); tone('square', 200, 80, 0.05, 0.12, i * 0.03); } },
     blunt() { tone('sine', 180, 60, 0.15, 0.7); noise(0.08, 'bandpass', 1200, 2, 0.5); },
+    bark() { tone('square', 520, 260, 0.09, 0.16, 0, 0.005); noise(0.08, 'bandpass', 900, 2, 0.3); tone('square', 480, 240, 0.09, 0.14, 0.16, 0.005); noise(0.08, 'bandpass', 900, 2, 0.26, 0.16); },
+    growl() { tone('sawtooth', 70, 60, 0.6, 0.1, 0, 0.08); noise(0.6, 'lowpass', 260, 4, 0.2, 0, 0.1); },
     grunt() { tone('sawtooth', 110, 70, 0.22, 0.18, 0, 0.02); noise(0.2, 'lowpass', 500, 3, 0.25); },
     feed() { lib.squelch(0.5); lib.gurgle(); for (let i = 0; i < 3; i++) noise(0.04, 'bandpass', rand(1500, 3000), 3, 0.4, 0.15 + i * 0.12); },
     doorOpen() { tone('sawtooth', 55, 70, 1.6, 0.12, 0, 0.2); noise(1.6, 'lowpass', 400, 2, 0.25, 0, 0.2); tone('square', 900, 900, 0.08, 0.04); },

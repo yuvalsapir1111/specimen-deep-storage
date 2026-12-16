@@ -12,8 +12,8 @@ const UNMASK = ['Her face- HER FACE-', 'That\'s not- that\'s NOT HER!', 'What ha
 const HORROR = ['WHAT IS THAT', 'Jesus CHRIST-', 'Open fire! OPEN FIRE!', 'It\'s got MOUTHS-', 'Hold the line!'];
 const HORROR2 = ['It\'s HUGE-', 'Fall back! FALL BACK!', 'Bullets do nothing!', 'Burn it! BURN IT!'];
 
-const KIND_WEAPON = { agent: 'none', tech: 'none', riot: 'shield', flamer: 'flamer', spec: 'smg', guard: 'rifle' };
-const WEAPON_HP = { baton: 5, shield: 6, flamer: 5, smg: 8, rifle: 4, none: 2 };
+const KIND_WEAPON = { dog: 'bite', agent: 'none', tech: 'none', riot: 'shield', flamer: 'flamer', spec: 'smg', guard: 'rifle' };
+const WEAPON_HP = { bite: 2, baton: 5, shield: 6, flamer: 5, smg: 8, rifle: 4, none: 2 };
 
 class Enemy {
   constructor(kind, x, o = {}) {
@@ -43,8 +43,8 @@ class Enemy {
 
   get armed() { return this.weapon !== 'none'; }
   get flashlight() { return (this.kind === 'guard' && this.weapon === 'rifle' || this.kind === 'spec' && this.weapon === 'smg') && this.alive && this.state !== 'seq' && this.state !== 'wait' && this.state !== 'rappel'; }
-  get eyeY() { return this.y - 38; }
-  get chestY() { return this.y - 26; }
+  get eyeY() { return this.kind === 'dog' ? this.y - 14 : this.y - 38; }
+  get chestY() { return this.kind === 'dog' ? this.y - 10 : this.y - 26; }
   get active() { return this.alive && !['wait', 'held', 'rappel', 'shred', 'seq', 'worn'].includes(this.state); }
 
   say(text, dur = 2.2) { this.speech = { text, t: 0, dur }; }
@@ -83,6 +83,7 @@ class Enemy {
       for (const e of game.enemies) if (e.inCone(p.cx, p.cy)) lit = 1;
       return lit > 0.22 || d < (game.form === 'abom' ? 100 : 55) ? 1 : 0;
     }
+    if (this.kind === 'dog' && Math.abs(dx) < TUNE.mine.smell && Math.abs(dy) < 44) return 1;   // a dog smells you, light or dark, front or back
     if (game.level === 3 && this.state === 'alert' && d < TUNE.mine.track) return 1;   // Level 3: once a fight is on, they keep track of the spore
     if (!front) return d < 26 ? 0.5 : 0;
     let lit = Level.lightAt(p.cx, p.cy);
@@ -162,7 +163,7 @@ class Enemy {
           break;
         }
         if (this.pause > 0) { this.pause -= dt; break; }
-        mv = this.face * (this.kind === 'agent' ? 0.45 : 0.7);
+        mv = this.face * (this.kind === 'agent' ? 0.45 : this.kind === 'dog' ? 0.9 : 0.7);
         if ((this.face > 0 && this.x >= this.b) || (this.face < 0 && this.x <= this.a)) {
           this.face *= -1; this.pause = rand(1.2, 3);
           mv = 0;
@@ -193,7 +194,7 @@ class Enemy {
         if (game.form !== 'spore' && this.fear >= 1 && this.kind !== 'agent') { this.panic(); break; }
         if (this.kind === 'tech') { if (game.level >= 2) { this.panic(); break; } mv = this.techAI(dt, p, game); break; }
         if (this.weapon === 'none') { this.panic(); break; }
-        if (this.weapon === 'baton' || this.weapon === 'shield') mv = this.meleeAI(dt, p, see);
+        if (this.weapon === 'baton' || this.weapon === 'shield' || this.weapon === 'bite') mv = this.meleeAI(dt, p, see);
         else if (this.weapon === 'flamer') mv = this.flamerAI(dt, p, see, game);
         else if (this.weapon === 'smg') mv = this.smgAI(dt, p, see, game);
         else mv = this.gunAI(dt, p, see, game);
@@ -229,19 +230,19 @@ class Enemy {
   meleeAI(dt, p, see) {
     this.face = Math.sign(p.cx - this.x) || this.face;
     const dx = Math.abs(p.cx - this.x), shield = this.weapon === 'shield';
-    const wind = shield ? 0.5 : 0.42;
+    const dog = this.weapon === 'bite', wind = shield ? 0.5 : dog ? 0.3 : 0.42;
     if (this.swingT > 0) {
       this.swingT += dt;
       if (this.swingT >= wind) {
         this.swingT = 0; this.cool = rand(0.7, 1.1) + (shield ? 0.3 : 0);
-        Sfx.play(shield ? 'blunt' : 'whoosh');
+        Sfx.play(shield ? 'blunt' : dog ? 'bark' : 'whoosh');
         if (Math.abs(p.cx - this.x) < 32 + p.w / 2 && Math.abs(p.y + p.h - this.y) < 20 && p.hurt) {
           if (p.hurt(this.x, 1, 'blunt') && shield) p.vx = this.face * 3.5;
         }
       }
       return 0;
     }
-    if (dx > 20 + p.w / 2) return Math.sign(p.cx - this.x) * (shield ? 0.85 : 1.25);
+    if (dx > 20 + p.w / 2) return Math.sign(p.cx - this.x) * (shield ? 0.85 : dog ? TUNE.mine.dogRun : 1.25);
     if (this.cool <= 0 && see > 0) this.swingT = 0.001;
     return 0;
   }
@@ -452,7 +453,7 @@ class Enemy {
     } else if (this.state === 'shred') {
       pose = { rot: this.shredT * 14 * this.deadDir, flail: 1, gore: 1, jx: rand(-2, 2) };
       ctx.globalAlpha = Math.max(0, 1 - this.shredT * 2.2);
-      drawHuman(ctx, this, this.x - cx, this.y - cy, pose);
+      (this.kind === 'dog' ? drawDog : drawHuman)(ctx, this, this.x - cx, this.y - cy, pose);
       ctx.globalAlpha = 1;
       return;
     } else if (!this.alive && this.state !== 'seq') {
@@ -476,7 +477,7 @@ class Enemy {
         press: this.pressing,
       };
     }
-    drawHuman(ctx, this, this.x - cx, this.y - cy, pose);
+    (this.kind === 'dog' ? drawDog : drawHuman)(ctx, this, this.x - cx, this.y - cy, pose);
   }
 }
 
@@ -660,5 +661,30 @@ function drawSmear(c, sx, sy, r, s) {
     c.lineWidth = 3 - k;
     c.beginPath(); c.arc(0, 0, r - k * 2.5, a0, a1, ccw); c.stroke();
   }
+  c.restore();
+}
+
+// A guard dog (Level 3). Low and fast; it smells the specimen, even inside a host. Same pose options as drawHuman.
+function drawDog(c, e, x, y, o = {}) {
+  const flash = o.flash;
+  const P = (px, py, w, h, col) => { c.fillStyle = flash ? '#ffffff' : col; c.fillRect(px, py, w, h); };
+  c.save();
+  c.translate(Math.round(x + (o.jx || 0)), Math.round(y));
+  c.rotate(o.rot || 0);
+  c.scale(e.face * 1.3, 1.3);
+  const sw = e.moving ? Math.sin(e.walk * 1.6) : 0, fur = '#3a2e22', dark = '#221a12', tan = '#6a5236';
+  // legs
+  P(-7 + Math.round(sw * 2), -5, 2, 5, dark); P(-4 - Math.round(sw * 2), -5, 2, 5, fur);
+  P(4 + Math.round(sw * 2), -5, 2, 5, dark); P(7 - Math.round(sw * 2), -5, 2, 5, fur);
+  // body and tail
+  P(-8, -10, 17, 6, fur); P(-8, -10, 17, 1, tan); P(-6, -5, 12, 1, dark);
+  c.save(); c.translate(-8, -9); c.rotate(-0.6 + (e.state === 'alert' ? 0.4 : Math.sin(e.t * 9) * 0.25)); P(-6, -1, 6, 2, fur); c.restore();
+  // head, ears, snout
+  const low = e.sniff > 0 && e.state !== 'alert' ? 3 : 0;
+  P(8, -14 + low, 6, 6, fur); P(12, -11 + low, 4, 3, tan); P(15, -11 + low, 1, 1, '#0a0a0a');
+  P(9, -16 + low, 2, 3, dark); P(11, -12 + low, 1, 1, e.state === 'alert' ? '#ff4030' : '#d8c890');
+  if (e.state === 'alert' && e.swingT > 0) { P(12, -8 + low, 4, 1, '#ece4cc'); P(12, -7 + low, 4, 1, '#5a0a10'); }
+  P(8, -9, 2, 3, '#5a1a1a');   // collar
+  if (o.gore && !flash) { c.globalAlpha = Math.min(1, o.gore); P(-4, -10, 8, 5, '#5e0a0c'); c.globalAlpha = 1; }
   c.restore();
 }

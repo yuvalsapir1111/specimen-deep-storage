@@ -14,7 +14,7 @@ const UI = {
   // Pacing: a prompt stays up at least HOLD seconds so it can be read; the newest wanted prompt waits
   // in "pending" (null = clear). Warnings that need a reaction right now cut in.
   HOLD: TUNE.promptHold,
-  URGENT: new Set(['HOME. PRESS E.', 'RUN.', 'FREEZE.', 'DODGE.', 'FIRE.', 'TOO BRIGHT.', 'POUNCE.', 'NOW. THE TANK.', 'TAKE IT.', 'FEED.', 'FIGHT.', 'BEHIND HIM.', 'DROP ON HIM.']),
+  URGENT: new Set(['HOME. PRESS E.', 'RUN.', 'FREEZE.', 'DODGE.', 'FIRE.', 'TOO BRIGHT.', 'POUNCE.', 'NOW. THE TANK.', 'TAKE IT.', 'FEED.', 'FIGHT.', 'BEHIND HIM.', 'DROP ON HIM.', 'SMELLED.', 'A DOG.']),
   pending: undefined,
   radioGap: 0,
   // v0.6: a prompt that teaches a key shows until you use that key once while it's up, then never again

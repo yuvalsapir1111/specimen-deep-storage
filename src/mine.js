@@ -9,8 +9,8 @@ const MN = {
   START: { x: 5 * TILE, y: 288 - 12 },
   CPS: [50, 116, 170, 232],                   // checkpoint columns (zones 2..5)
   ARM_X: 254 * TILE + 8,                      // the crate in the deep chamber
-  STREET: [58, 74, 90, 106],                  // street lamps
-  FLOOD: [128, 144, 160],                     // floodlights over the mine yard
+  STREET: [55, 74, 98, 108],                  // street lamps
+  FLOOD: [124, 161],                          // floodlights over the mine yard (the middle, under the conveyor, is dark)
   MOUNT: 168,                                 // the mountain and the mine start here
   TALK: ['Shift\'s not over, pal.', 'They won\'t say what\'s in the crates.', 'Keep your head down.', 'You okay? You look grey.', 'Soldiers since last night. In OUR mine.'],
 };
@@ -23,17 +23,24 @@ function mineLayout(L) {
   fill(0, 0, 1, 17, T.CLIFF);                      // where the canyon road comes in
   fill(MN.END + 1, 0, L.W - 1, 17, T.CLIFF);       // the end of the mine
   fill(12, 14, 15, 17, T.WOOD);                    // a shed at the edge of town (climb it, look around)
+  // Main Street: two solid buildings split the street. Climb the walls, cross the roofs, hang under the porch roof.
+  fill(60, 11, 65, 17, T.WOOD); fill(66, 12, 71, 12, T.WOOD);     // the assay office and its porch roof
+  fill(84, 12, 89, 17, T.WOOD); fill(78, 12, 83, 12, T.WOOD);     // the hotel and its porch roof (on the left)
+  // the mine yard: the ore bin, and the ore conveyor over the dark middle
+  fill(134, 13, 137, 17, T.WOOD);
+  fill(136, 11, 153, 11, T.WOOD);
   // the mountain: the tunnel is 5 tiles tall, its ceiling runs all the way to the deep chamber
   fill(MN.MOUNT, 0, MN.END, 12, T.CLIFF);
   fill(243, 6, MN.END, 12, T.EMPTY);               // the deep chamber is taller; the tunnel ceiling overhangs its left side
   // crate stacks in the tunnel: climb them, jump to the ceiling, crawl over the guards
   fill(186, 15, 187, 17, T.WOOD);
   fill(208, 15, 209, 17, T.WOOD);
+  fill(216, 13, 217, 15, T.CLIFF);                 // the roof sags: only a spore fits under it (rows 16-17)
 
   // ---- lights ----
   addLamp(26 * 16, 248, 56, 0.6, '255,200,120', 'porch');
   for (const c of MN.STREET) addLamp(c * 16 + 8, 234, 66, 0.8, '255,214,150', 'street');
-  for (const c of MN.FLOOD) addLamp(c * 16 + 8, 176, 220, 0.85, '255,238,200', 'camp');
+  for (const c of MN.FLOOD) addLamp(c * 16 + 8, 176, 150, 0.9, '255,238,200', 'camp');
   addHang(182 * 16, 208, 238, 52, 0.62, '255,190,110', 0.04);
   addHang(203 * 16, 208, 238, 50, 0.6, '255,190,110', 0.06);
   addHang(222 * 16, 208, 238, 54, 0.62, '255,190,110', 0.04);
@@ -79,10 +86,8 @@ function minePaint(g, e, info) {
     R(x + w / 2 - 8, 256, 16, 32, '#120e0a');                                            // door
     R(x + 6, top + 4, w - 12, 9, '#1e1810'); text(name, x + 9, top + 11, '#c8b890', 6);
   };
-  house(51, 140, 104, 'GENERAL STORE', '#33281c');
-  house(62, 110, 86, 'ASSAY OFFICE', '#2c241a');
-  house(71, 150, 118, 'MINERS\' HALL', '#30261b');
-  house(82, 120, 92, 'HOTEL', '#2a2219');
+  house(50, 140, 104, 'GENERAL STORE', '#33281c');
+  house(72, 96, 118, 'MINERS\' HALL', '#30261b');
   house(91, 130, 100, 'DRYWELL BANK', '#33291d');
   house(101, 140, 110, 'SUPPLY', '#2e251a');
   // a water tower over the roofs
@@ -157,6 +162,18 @@ function minePaint(g, e, info) {
       if (rt) R(x + 15, y, 1, 16, '#160f0e');
     }
   }
+  // the two solid buildings get windows and signs over their planks
+  const front = (c0, c1, r0, name) => {
+    const x = c0 * 16, w = (c1 - c0 + 1) * 16, top = r0 * 16;
+    R(x - 2, top - 3, w + 4, 3, '#2a2016');
+    R(x + 4, top + 6, w - 8, 9, '#1e1810'); text(name, x + 7, top + 13, '#c8b890', 5);
+    for (let wx = x + 10; wx < x + w - 12; wx += 30) { const lit = rnd() < 0.5; R(wx, top + 24, 12, 14, lit ? '#3a2c18' : '#0c0a08'); if (lit) R(wx + 1, top + 25, 10, 12, 'rgba(255,190,100,0.45)', e); }
+    R(x + w / 2 - 8, 256, 16, 32, '#120e0a');
+  };
+  front(60, 65, 11, 'ASSAY OFFICE'); front(84, 89, 12, 'HOTEL');
+  // the conveyor: rollers under the belt, legs down to the bin
+  for (let x = 136 * 16 + 6; x < 154 * 16; x += 14) { R(x, 192, 4, 3, '#1a140e'); }
+  R(153 * 16 + 6, 192, 3, 96, '#241c12');
 }
 
 // ---------- start / respawn ----------
@@ -164,28 +181,29 @@ function spawnMineEnemies() {
   const hp = TUNE.mine.guardHp;
   const g = (c, o) => new Enemy('guard', c * 16, Object.assign({ hp }, o));
   const bat = (c, o) => new Enemy('guard', c * 16, Object.assign({ hp, weapon: 'baton' }, o));
+  const dog = (c, o) => new Enemy('dog', c * 16, Object.assign({ hp: TUNE.mine.dogHp }, o));
+  const h1 = g(74, { a: 68 * 16, b: 82 * 16, face: 1, zone: 2 }), h2 = g(144, { a: 140 * 16, b: 151 * 16, face: 1, zone: 3 });
   const miner = (c, a, b, face, zone) => { const e = new Enemy('tech', c * 16, { a: a * 16, b: b * 16, face, zone }); e.crew = true; e.miner = true; return e; };
   G.enemies = [
     // 1: the road in. One looks the wrong way, one walks the fence.
     g(24, { state: 'idle', face: 1, noTurn: true, zone: 1 }),
     bat(40, { a: 32 * 16, b: 47 * 16, face: -1, zone: 1 }),
-    // 2: Main Street
-    g(66, { a: 56 * 16, b: 82 * 16, face: 1, zone: 2 }),
-    g(100, { a: 86 * 16, b: 112 * 16, face: -1, zone: 2 }),
-    miner(60, 52, 112, 1, 2), miner(96, 52, 112, -1, 2),
-    // 3: the mine yard (floodlit)
-    g(126, { state: 'idle', face: -1, zone: 3 }),
-    bat(142, { a: 132 * 16, b: 154 * 16, face: 1, zone: 3 }),
-    g(163, { state: 'idle', face: -1, noTurn: true, zone: 3 }),
-    miner(120, 117, 166, 1, 3), miner(150, 117, 166, -1, 3),
+    // 2: Main Street, cut in three by the buildings. The middle has a dog with its handler.
+    bat(55, { state: 'idle', face: -1, zone: 2 }),
+    h1, dog(70, { follow: h1, a: 67 * 16, b: 83 * 16, face: 1, zone: 2 }), miner(80, 67, 83, -1, 2),
+    g(104, { a: 92 * 16, b: 114 * 16, face: -1, zone: 2 }), miner(94, 91, 115, 1, 2),
+    // 3: the mine yard: floodlit at both ends, a dog in the dark middle under the conveyor
+    g(127, { state: 'idle', face: -1, zone: 3 }), miner(119, 117, 133, 1, 3),
+    h2, dog(146, { follow: h2, a: 139 * 16, b: 152 * 16, face: -1, zone: 3 }),
+    g(164, { state: 'idle', face: -1, noTurn: true, zone: 3 }), miner(158, 155, 167, -1, 3),
     // 4: the tunnel
     g(191, { state: 'idle', face: 1, noTurn: true, zone: 4 }),
     g(200, { a: 194 * 16, b: 206 * 16, face: -1, zone: 4 }),
-    bat(214, { state: 'idle', face: 1, noTurn: true, zone: 4 }),
-    g(224, { a: 216 * 16, b: 230 * 16, face: -1, zone: 4 }),
+    dog(211, { state: 'idle', face: -1, noTurn: true, zone: 4 }), g(213, { state: 'idle', face: 1, noTurn: true, zone: 4 }),
+    g(224, { a: 219 * 16, b: 230 * 16, face: -1, zone: 4 }),
     // 5: the deep chamber: a small group round the crate
     g(240, { state: 'idle', face: -1, noTurn: true, zone: 5 }),
-    bat(247, { a: 244 * 16, b: 252 * 16, face: 1, zone: 5 }),
+    dog(247, { a: 244 * 16, b: 252 * 16, face: 1, zone: 5 }),
     g(251, { state: 'idle', face: -1, zone: 5 }),
   ];
   G.boss = null;
@@ -260,6 +278,7 @@ function updateMine(dt) {
     }
   }
   for (const e of G.enemies) e.update(dt, p, G);
+  dogsSniff(dt);
 
   // a fight in the open spreads
   for (const e of G.enemies) {
@@ -282,6 +301,34 @@ function updateMine(dt) {
     FX.burst(p.cx, p.cy, { n: 8, col: ['#4e3f58', '#2f2538'], spd: 3, size: [2, 3], kind: 'gib', bounce: 1 });
     FX.shake(0.7); FX.stop(0.2); Sfx.play('screech'); Sfx.play('wet');
     p.visible = false; UI.clear(); C.atk = null;
+  }
+}
+
+// ---------- dogs: they smell you, even inside a host (Omer 16.12) ----------
+function dogsSniff(dt) {
+  const C = G.crash, d = C.disg;
+  for (const e of G.enemies) {
+    if (e.kind !== 'dog' || !e.alive || !e.active) continue;
+    const host = d && d.e;
+    const near = host && Math.abs(host.x - e.x) < TUNE.mine.smell && e.state !== 'alert';
+    e.sniff = near ? (e.sniff || 0) + dt : Math.max(0, (e.sniff || 0) - dt);
+    if (near) {
+      e.face = Math.sign(host.x - e.x) || e.face;
+      e.sus = Math.min(1, e.sus + dt * (1 / TUNE.mine.sniffTime + 0.22));   // + what the AI takes off while it can't see you
+      e.last = { x: host.x, y: host.chestY };
+      if (e.sus >= 1) { e.state = 'alert'; G.alertAround({ x: e.x, y: e.eyeY, last: e.last }); }
+      if (!e.growled) { e.growled = true; Sfx.play('growl'); e.say('grrrr...', 1.4); if (e.follow && e.follow.alive) e.follow.say('What is it, boy?', 1.8); }
+      if (!G.flags.tDog) { G.flags.tDog = true; UI.say('A DOG.', 'it smells you, even inside a miner'); }
+    } else if (!e.sniff) e.growled = false;
+    if (e.state === 'alert' && !e.barked) { e.barked = true; Sfx.play('bark'); e.say('WOOF! WOOF!', 1.2); }
+    if (e.state !== 'alert') e.barked = false;
+    // the bark gives the host away: it collapses, and you're out in the open
+    if (host && e.state === 'alert' && Math.abs(host.x - e.x) < 160) {
+      endDisguise(); G.flags.smelled = true;
+      G.alertAround({ x: e.x, y: e.eyeY, last: { x: G.player.cx, y: G.player.cy } });
+      UI.say('SMELLED.', 'the dog knows. fight, or run for the dark');
+      return;
+    }
   }
 }
 
@@ -421,11 +468,15 @@ function minePrompts(dt) {
   if (C.target) { UI.say(C.target.from === 'above' ? 'DROP ON HIM.' : 'BEHIND HIM.', 'E: take him down, no noise'); return; }
   const sus = G.enemies.filter(e => e.active && e.state === 'suspicious' && Math.abs(e.x - p.cx) < 300);
   if (sus.length) { markEyes(sus); UI.say('FREEZE.', 'get out of the light'); return; }
+  const dogNear = G.enemies.find(e => e.kind === 'dog' && e.alive && e.active && Math.abs(e.x - p.cx) < 200);
+  if (dogNear && !f.tDog) { f.tDog = true; UI.mark(dogNear.x, dogNear.eyeY - 6, 'danger'); UI.say('A DOG.', 'it smells you, even in the dark or inside a miner'); return; }
   if (C.grab) { UI.mark(C.grab.e.x, C.grab.e.eyeY - 12, 'prey', 'E'); UI.say('HIDE INSIDE.', 'E: miners can\'t fight. you can\'t attack from inside'); return; }
   if (C.corpse && p.hp < p.maxHp) { UI.mark(C.corpse.x + C.corpse.deadDir * 18, C.corpse.y - 14, 'prey', 'E'); UI.say('FEED.', 'E: eat to heal'); return; }
   if (C.t > 1.2 && !f.tArm) { f.tArm = true; UI.say('ONE ARM.', 'J strike · sneak up behind and press E'); return; }
-  if (!f.tYard && p.cx > 112 * TILE) { f.tYard = true; UI.say('TOO BRIGHT TO SNEAK.', 'ride a miner past them, or fight'); return; }
+  if (!f.tRoof && p.cx > 57 * TILE) { f.tRoof = true; UI.say('CLIMB.', 'walk into the wall, W to climb. hang under the porch roofs'); return; }
+  if (!f.tYard && p.cx > 112 * TILE) { f.tYard = true; UI.say('TOO BRIGHT TO SNEAK.', 'ride a miner, or climb the ore bin to the conveyor'); return; }
   if (!f.tCrates && p.cx > 180 * TILE) { f.tCrates = true; UI.say('CLIMB THE CRATES.', 'jump to the ceiling, drop on them with E'); return; }
+  if (!f.tLow && p.cx > 212 * TILE) { f.tLow = true; UI.say('SQUEEZE UNDER.', 'only something small fits under the rock'); return; }
   if (!f.tLarm && p.cx > 236 * TILE) { f.tLarm = true; UI.say('YOUR LEFT ARM.', 'it is in the glowing crate'); return; }
 }
 
