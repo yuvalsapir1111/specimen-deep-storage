@@ -40,3 +40,13 @@ five parts (2 arms, legs, chest, head). Level 2 is a stealth level at night in t
 
 Dev links: `#crash` (the cutscene, then Level 2), `#level2` (straight into Level 2). Level 2 numbers are in
 `TUNE.crash` in `src/config.js`; the level itself is `src/crash.js`.
+
+## v0.8.2: playtest fixes (Omri + Daniel, 16.12)
+
+- **Keys side by side:** J attack (hold = heavy), **K** special (was Q), **L** take / feed / hide (was E). E and Q still
+  work; every hint on screen now shows K and L.
+- **TRY IT tutorial:** each new body and level shows a short list of its keys under the quest line, ticked off as you use
+  them. While it's up, green prompts that teach the same keys stay quiet.
+- The Tab controls never list an attack you don't have yet (the Level 1 spore showed J attack).
+- Level 2: checkpoint 2 was inside the rock, so you respawned in a wall. Respawn points are now always clear of rock.
+- Feeding cooldown 6 s -> 2 s (the 2-per-area cap stays). The mutation cutscene names the new powers and their keys.

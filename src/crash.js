@@ -17,6 +17,11 @@ const CR = {
 // ---------- saving (localStorage) ----------
 const SAVE_KEY = 'specimen.save.v1';
 function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { return {}; } }
+// A respawn point that is never inside rock (Omri 16.12: you respawned in a wall in Level 2).
+function safeX(x0) {
+  for (let k = 0; k < 14; k++) for (const d of [k, -k]) { const x = x0 + d * TILE; if (!Level.solidPx(x + 1, 280) && !Level.solidPx(x + 11, 280) && !Level.solidPx(x + 6, 270)) return x; }
+  return x0;
+}
 function writeSave(o) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign(loadSave(), o))); } catch (e) { /* private mode */ } }
 
 // ---------- the map ----------
@@ -283,7 +288,7 @@ function updateCrash(dt) {
   }
 
   // checkpoints
-  for (let i = C.cp; i < CR.CPS.length; i++) if (p.cx > CR.CPS[i] * TILE && !C.disg) { C.cp = i + 1; G.checkpoint = { x: CR.CPS[i] * TILE + 4, y: 288 - 12 }; }
+  for (let i = C.cp; i < CR.CPS.length; i++) if (p.cx > CR.CPS[i] * TILE && !C.disg) { C.cp = i + 1; G.checkpoint = { x: safeX(CR.CPS[i] * TILE + 4), y: 288 - 12 }; }
 
   crashPrompts(dt, spot);
 

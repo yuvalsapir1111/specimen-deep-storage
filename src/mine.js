@@ -290,7 +290,7 @@ function updateMine(dt) {
   if (!C.disg) for (const e of G.enemies) if (e.inCone(p.cx, p.cy)) lit = 1;
   G.exposure = lit;
 
-  for (let i = C.cp; i < MN.CPS.length; i++) if (p.cx > MN.CPS[i] * TILE && !C.disg && p.state === 'floor') { C.cp = i + 1; G.checkpoint = { x: MN.CPS[i] * TILE + 4, y: 288 - 12 }; }
+  for (let i = C.cp; i < MN.CPS.length; i++) if (p.cx > MN.CPS[i] * TILE && !C.disg && p.state === 'floor') { C.cp = i + 1; G.checkpoint = { x: safeX(MN.CPS[i] * TILE + 4), y: 288 - 12 }; }
 
   minePrompts(dt);
   if (!C.disg && Math.abs(p.cx - MN.ARM_X) < 20 && p.state === 'floor' && !C.target) UI.mark(MN.ARM_X, 262, 'use', 'E');
