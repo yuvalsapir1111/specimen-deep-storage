@@ -296,6 +296,7 @@ class Host {
 
   startDash() {
     this.state = 'dash'; this.dashT = 0.42; this.dashCd = 1.3; this.dashHit = new Set();
+    G.dashCalm = G.time + 1.0;   // bodies it throws into walls don't freeze the frame again
     this.atk = null; this.smear = null;
     Sfx.play('roar'); FX.shake(0.25);
   }
@@ -315,10 +316,12 @@ class Host {
     if (!this.visible) return;
     if (this.drawOverride) { this.drawOverride(ctx, cx, cy, emissive); return; }
     if (emissive) { this.drawEmissive(ctx, cx, cy); return; }
+    // v0.7 perf: afterimages are one cached white silhouette each (drawImage), not a full body redraw.
+    // The charge left ~8 of them on screen, and redrawing the Abomination 8 times a frame is what made it lag.
     for (const g of this.ghosts) {
+      const sp = ghostSprite(this, g.face, g.armAng);
       ctx.globalAlpha = g.a * 0.35;
-      if (this.form === 'abom') drawAbom(ctx, this, g.x - cx, g.y - cy, { armAng: g.armAng, flash: true, face: g.face });
-      else drawHuman(ctx, { kind: 'agent', face: g.face, t: this.t, walk: 0, moving: false, armed: false }, g.x - cx, g.y - cy, { host: 1, armAng: g.armAng, flash: true });
+      ctx.drawImage(sp.c, Math.round(g.x - cx - sp.ox), Math.round(g.y - cy - sp.oy));
     }
     ctx.globalAlpha = this.inv > 0 && Math.floor(this.inv * 24) % 2 ? 0.55 : 1;
     const charging = this.state === 'charge';
@@ -491,4 +494,19 @@ function drawAbom(c, p, x, y, o = {}) {
   c.stroke();
   c.restore();
   c.restore();
+}
+
+// Afterimage silhouettes, rendered once per form / facing / arm angle and reused.
+const GHOSTS = new Map();
+function ghostSprite(p, face, armAng) {
+  const key = p.form + '|' + face + '|' + Math.round(armAng * 8);
+  let sp = GHOSTS.get(key);
+  if (sp) return sp;
+  const W = 220, H = 180, ox = 110, oy = 150;
+  const c = makeCanvas(W, H), g = c.getContext('2d');
+  if (p.form === 'abom') drawAbom(g, p, ox, oy, { armAng, flash: true, face });
+  else drawHuman(g, { kind: 'agent', face, t: p.t, walk: 0, moving: false, armed: false }, ox, oy, { host: 1, armAng, flash: true });
+  sp = { c, ox, oy };
+  GHOSTS.set(key, sp);
+  return sp;
 }

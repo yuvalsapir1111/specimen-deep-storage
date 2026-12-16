@@ -351,7 +351,7 @@ class Enemy {
       if (Math.abs(this.vx) > 3 && this.rollT <= 0) {
         const wx = Math.floor(edge / TILE) * TILE + (this.vx > 0 ? 0 : TILE);
         FX.splat(wx, this.y - 30, -Math.sign(this.vx), 1.2);
-        FX.shake(0.35); FX.stop(0.07); Sfx.play('splat');
+        FX.shake(0.35); if (!(G.time < (G.dashCalm || 0))) FX.stop(0.07); Sfx.play('splat');
         FX.burst(wx, this.y - 30, { n: 16, col: COL.blood, spd: 3, ang: this.vx > 0 ? Math.PI : 0, spread: 1 });
         if (this.alive) { this.hp -= 1; this.stagger = Math.max(this.stagger, 0.6); this.broken = 1.6; if (this.hp <= 0) this.die(-Math.sign(this.vx), 2, {}); }
       }

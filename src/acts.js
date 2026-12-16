@@ -188,7 +188,11 @@ const ACT_API = {
       if (f > -10 && f < p.w / 2 + 16 && Math.abs(e.y - p.footY) < 24) {
         p.dashHit.add(e);
         e.takeHit(3, p.face, 9, { unblockable: true, decap: Math.random() < 0.35 }, G);
-        FX.stop(0.07); FX.shake(0.45); Sfx.play('hitHeavy');
+        // v0.7 perf/feel: only the first body hit freezes the frame. Every hit used to add its own 0.07 s
+        // hit-stop (plus one more for each body thrown into a wall), so a charge through a crowd stuttered
+        // like a frame-rate drop (Omer 16.12).
+        if (p.dashHit.size === 1) FX.stop(0.07);
+        FX.shake(0.45); Sfx.play('hitHeavy');
         G.flags.dashed = true;
         G.alertAround(e);
       }
