@@ -49,4 +49,4 @@ Dev links: `#crash` (the cutscene, then Level 2), `#level2` (straight into Level
   them. While it's up, green prompts that teach the same keys stay quiet.
 - The Tab controls never list an attack you don't have yet (the Level 1 spore showed J attack).
 - Level 2: checkpoint 2 was inside the rock, so you respawned in a wall. Respawn points are now always clear of rock.
-- Feeding cooldown 6 s -> 2 s (the 2-per-area cap stays). The mutation cutscene names the new powers and their keys.
+- Feeding cooldown 6 s -> 3 s (the 2-per-area cap stays). The mutation cutscene names the new powers and their keys.

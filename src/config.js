@@ -78,7 +78,7 @@ const TUNE = {
   },
   abomKillHeal: 1,          // Bloodlust: HP the Abomination gets back per kill
   // ---- v0.5: feeding cap (playtest: "I just ate to full HP every fight") ----
-  feedCooldown: 2,          // seconds before you can feed again (SATED on the HUD). v0.8.2 (Daniel): 6 -> 2; the 2-per-area cap still stops eating to full
+  feedCooldown: 3,          // seconds before you can feed again (SATED on the HUD). v0.8.2 (Daniel, confirmed by Omer): 6 -> 3; the 2-per-area cap still stops eating to full
   maxFeedsPerZone: 2,       // the third corpse in one area only says SATED
   // ---- v0.5: light matters in every form ----
   darkLevel: 0.22,          // light below this counts as IN DARK
