@@ -10,7 +10,7 @@ const Input = (() => {
     // v0.4 layout (playtests: the old 4-cluster layout confused every tester):
     //   WASD move, Space leap, J attack (hold J = heavy), Shift dodge, E take/feed, Q special. Keyboard only (Omer, 15.12).
     // H / L stay as silent aliases for Q / E.
-    jump: ['Space'], hunt: ['KeyE', 'KeyL'], restart: ['KeyR'], controls: ['Tab'],
+    jump: ['Space'], hunt: ['KeyE', 'KeyL'], restart: ['KeyR'], controls: ['Tab'], cont: ['KeyC'],
     light: ['KeyJ'], heavy: ['KeyJ'],   // v0.6 (Omer): keyboard only. Tap J = attack, hold J = heavy
     dodge: ['ShiftLeft', 'ShiftRight'], ability: ['KeyQ', 'KeyH'],
   };

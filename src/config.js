@@ -4,7 +4,7 @@ const TILE = 16;
 const VW = 640, VH = 360;        // internal render resolution
 const DT = 1 / 60;               // fixed simulation step
 
-const T = { EMPTY: 0, ROCK: 1, METAL: 2, GRATE: 3, VENT: 4, RUBBLE: 5 };
+const T = { EMPTY: 0, ROCK: 1, METAL: 2, GRATE: 3, VENT: 4, RUBBLE: 5, SAND: 6, CLIFF: 7 };
 
 const COL = {
   alien: '#b6ff3a',
@@ -43,7 +43,7 @@ function makeCanvas(w, h) {
 // TUNE: every balance / feel number added from playtests lives here (v0.4+).
 // Change these, not the game files.
 const TUNE = {
-  version: 'v0.6',
+  version: 'v0.7',
   // Rendering: cap the backing canvas so huge / high-DPI screens don't tank the frame rate.
   maxRenderScale: 3,        // max display pixels per game pixel (640x360 game -> at most 1920x1080 backing)
   // Screen flashes (1 = the old full-strength look)
@@ -89,4 +89,12 @@ const TUNE = {
   shadowDelay: 1.0,         // Shadow: in the dark, enemies need this many extra seconds to notice you
   clingClimb: 0.7,          // Cling: wall climb speed (px per frame) in the human forms
   lashCooldown: 4,          // Abomination keeps the Lash: tap Q (hold Q = charge)
+  // ---- v0.7 Part 2, Level 2 "Crash Site": torn apart, a spore again, no arms ----
+  crash: {
+    sporeHp: 6,             // the body is gone, but the spore is tougher than in Cell 09 (3)
+    crewSpeed: 1.2,         // walking speed while hiding inside a crew member
+    spotTime: 0.45,         // seconds in a searchlight before the tower calls it in
+    spotCooldown: 6,        // seconds before the tower can call it in again
+    darkness: 0.66,         // night overlay
+  },
 };

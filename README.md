@@ -25,3 +25,18 @@ Click the game once so it gets keyboard focus. Best played on desktop with sound
 ## Tech
 
 Plain JavaScript and HTML5 Canvas, with no build step and no libraries. All art and sound are generated in code.
+
+## Part 2 (v0.7): Level 2, Crash Site
+
+The escape is now Level 1. After the launch, a cutscene shows the ship being shot down and the body torn into
+five parts (2 arms, legs, chest, head). Level 2 is a stealth level at night in the desert canyon:
+
+- You are a spore again with **no arms: no attacks** (J is locked until you win the right arm).
+- Stay in the dark, climb the rock, and keep out of the **searchlights**: they call every soldier nearby.
+- In the floodlit recovery camp, press **E** next to a crew member (or above one) to **hide inside** them.
+  A host only hides you: you can't attack from inside. A / D walk, E gets out.
+- Take the **right arm** from the glowing crate on the truck. Progress saves in localStorage; **C** on the title
+  continues from Level 2.
+
+Dev links: `#crash` (the cutscene, then Level 2), `#level2` (straight into Level 2). Level 2 numbers are in
+`TUNE.crash` in `src/config.js`; the level itself is `src/crash.js`.

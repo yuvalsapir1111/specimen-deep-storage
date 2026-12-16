@@ -903,7 +903,9 @@ function updateLaunch(dt) {
     if (t > 8.4) FX.white = Math.max(FX.white, (t - 8.4) * 1.2);
   } else {
     G.flags.escaped = true;
-    G.state = 'end'; G.endT = 0; FX.white = 0;
+    FX.white = 0;
+    startCrashCut();        // v0.7 Part 2: the ship doesn't make it
+
   }
 }
 

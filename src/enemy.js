@@ -45,7 +45,7 @@ class Enemy {
   get flashlight() { return (this.kind === 'guard' && this.weapon === 'rifle' || this.kind === 'spec' && this.weapon === 'smg') && this.alive && this.state !== 'seq' && this.state !== 'wait' && this.state !== 'rappel'; }
   get eyeY() { return this.y - 38; }
   get chestY() { return this.y - 26; }
-  get active() { return this.alive && !['wait', 'held', 'rappel', 'shred', 'seq'].includes(this.state); }
+  get active() { return this.alive && !['wait', 'held', 'rappel', 'shred', 'seq', 'worn'].includes(this.state); }
 
   say(text, dur = 2.2) { this.speech = { text, t: 0, dur }; }
 
@@ -103,7 +103,7 @@ class Enemy {
       if (k >= 1) { this.state = 'alert'; this.sus = 1; this.last = { x: p.cx, y: p.cy }; Sfx.play('thud'); FX.burst(this.x, this.y - 2, { n: 6, col: ['#3a3d38', '#55584f'], spd: 1.5, stain: false }); }
       return;
     }
-    if (this.state === 'seq' || this.state === 'wait' || this.state === 'held' || this.state === 'shred') return;
+    if (this.state === 'seq' || this.state === 'wait' || this.state === 'held' || this.state === 'shred' || this.state === 'worn') return;
     if (!this.alive) { this.updateCorpse(dt); return; }
 
     this.cool = Math.max(0, this.cool - dt);
@@ -190,7 +190,7 @@ class Enemy {
       }
       case 'alert': {
         if (game.form !== 'spore' && this.fear >= 1 && this.kind !== 'agent') { this.panic(); break; }
-        if (this.kind === 'tech') { mv = this.techAI(dt, p, game); break; }
+        if (this.kind === 'tech') { if (game.level === 2) { this.panic(); break; } mv = this.techAI(dt, p, game); break; }
         if (this.weapon === 'none') { this.panic(); break; }
         if (this.weapon === 'baton' || this.weapon === 'shield') mv = this.meleeAI(dt, p, see);
         else if (this.weapon === 'flamer') mv = this.flamerAI(dt, p, see, game);
