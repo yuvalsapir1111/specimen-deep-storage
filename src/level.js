@@ -39,7 +39,7 @@ const Level = (() => {
   }
   // How dark the overlay is at this x (bigger, colder rooms are lit better).
   function darkAt(x) {
-    if (L.mode === 2) return TUNE.crash.darkness;
+    if (L.darkFn) return L.darkFn(x);
     if (x < 2400) return 0.7;
     if (x < REG.arch.x0) return 0.58;
     if (x < REG.arch.x1) return 0.66;
@@ -49,10 +49,10 @@ const Level = (() => {
   }
 
   // Level 1 = the facility (build). Other levels bring their own layout and art (buildCustom).
-  function span() { return L.mode === 2 ? L.endX : W * TILE; }
-  function buildCustom(mode, layout, painter, endX) {
+  function span() { return L.mode >= 2 ? L.endX : W * TILE; }
+  function buildCustom(mode, layout, painter, endX, darkFn) {
     lamps.length = 0; vents.length = 0; doors.length = 0;
-    L.mode = mode; L.endX = endX;
+    L.mode = mode; L.endX = endX; L.darkFn = darkFn || null;
     layout({ fill, set, get, addLamp, addHang, lamps, W, H });
     const pw = W * TILE, ph = H * TILE;
     L.canvas = makeCanvas(pw, ph);
@@ -63,7 +63,7 @@ const Level = (() => {
   }
 
   function build() {
-    L.mode = 1;
+    L.mode = 1; L.darkFn = null;
     lamps.length = 0; vents.length = 0; doors.length = 0;
     fill(0, 0, W - 1, H - 1, T.ROCK);
     // Containment cell 09

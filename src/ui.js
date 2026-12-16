@@ -14,7 +14,7 @@ const UI = {
   // Pacing: a prompt stays up at least HOLD seconds so it can be read; the newest wanted prompt waits
   // in "pending" (null = clear). Warnings that need a reaction right now cut in.
   HOLD: TUNE.promptHold,
-  URGENT: new Set(['HOME. PRESS E.', 'RUN.', 'FREEZE.', 'DODGE.', 'FIRE.', 'TOO BRIGHT.', 'POUNCE.', 'NOW. THE TANK.', 'TAKE IT.', 'FEED.']),
+  URGENT: new Set(['HOME. PRESS E.', 'RUN.', 'FREEZE.', 'DODGE.', 'FIRE.', 'TOO BRIGHT.', 'POUNCE.', 'NOW. THE TANK.', 'TAKE IT.', 'FEED.', 'FIGHT.', 'BEHIND HIM.', 'DROP ON HIM.']),
   pending: undefined,
   radioGap: 0,
   // v0.6: a prompt that teaches a key shows until you use that key once while it's up, then never again
@@ -108,16 +108,19 @@ const UI = {
   // Hold TAB: every control for the body you're in. NEW (gold) / KEPT (purple) tags until used once.
   drawControls(s, k, ox, oy, game, font) {
     const p = game.player, f = G.flags;
-    const l2 = G.level === 2;
+    const l2 = G.level === 2, l3 = G.level === 3;
     const rows = l2 ? [['W A S D', 'move / climb rock'], ['J', 'LOCKED: find your right arm', 'lock'], ['SPACE', 'leap / drop'], ['E', 'hide inside a crew member']]
+      : l3 ? [['W A S D', 'move / climb'], ['J', 'strike (right arm)', f.struck ? '' : 'new'], ['hold J', 'LOCKED: find your left arm', 'lock'], ['SPACE', 'leap / drop'],
+        ['E', 'take one from behind or from above', f.took ? '' : 'new'], ['E', 'feed on a body / hide inside a miner']]
       : [['W A S D', 'move'], ['J', 'attack'], ['hold J', 'heavy']];
-    if (l2) { /* Level 2: the spore has no arms */ }
+    if (l2 || l3) { /* Part 2: the spore's own controls */ }
     else if (game.form === 'spore') rows.push(['SPACE', 'leap / drop'], ['E', 'pounce on a human']);
     else for (const [key, name, tag, flag] of this.ABILITIES[game.form]) {
       const label = { climb: 'cling to a wall (W / S to climb)', dodge: 'dodge', take: 'take / feed (hold)', lash: game.form === 'abom' ? 'lash (W + Q: lash a light)' : 'lash (W + Q: lash a light)', scream: 'scream', charge: 'charge through anything', locked: 'special: LOCKED, mutate first' }[name] || name;
       rows.push([key, label, tag === 'lock' ? 'lock' : tag && !(flag && f[flag]) ? tag : '']);
     }
     const notes = l2 ? ['NO ARMS: you can\'t fight. Searchlights call the soldiers.', 'Inside a host you only hide: no attacks.']
+      : l3 ? ['ONE ARM: light hits only. A fight brings the guards close by.', 'Stay behind them, or drop from the ceiling. Inside a miner you only hide.']
       : game.form === 'spore' ? ['Stay in the dark. Light gives you away.']
       : ['IN DARK: you hit harder, E takes the wounded,', 'and they notice you later. IN LIGHT they see you from far.'].concat(game.form === 'abom' ? ['BLOODLUST: every kill gives back 1 HP.'] : []);
     const w = 250 * k, rh = 11 * k, h = (26 + rows.length * 11 + notes.length * 9 + 6) * k;

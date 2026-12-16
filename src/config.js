@@ -4,7 +4,7 @@ const TILE = 16;
 const VW = 640, VH = 360;        // internal render resolution
 const DT = 1 / 60;               // fixed simulation step
 
-const T = { EMPTY: 0, ROCK: 1, METAL: 2, GRATE: 3, VENT: 4, RUBBLE: 5, SAND: 6, CLIFF: 7 };
+const T = { EMPTY: 0, ROCK: 1, METAL: 2, GRATE: 3, VENT: 4, RUBBLE: 5, SAND: 6, CLIFF: 7, WOOD: 8 };
 
 const COL = {
   alien: '#b6ff3a',
@@ -43,7 +43,7 @@ function makeCanvas(w, h) {
 // TUNE: every balance / feel number added from playtests lives here (v0.4+).
 // Change these, not the game files.
 const TUNE = {
-  version: 'v0.7',
+  version: 'v0.8',
   // Rendering: cap the backing canvas so huge / high-DPI screens don't tank the frame rate.
   maxRenderScale: 3,        // max display pixels per game pixel (640x360 game -> at most 1920x1080 backing)
   // Screen flashes (1 = the old full-strength look)
@@ -96,5 +96,20 @@ const TUNE = {
     spotTime: 0.45,         // seconds in a searchlight before the tower calls it in
     spotCooldown: 6,        // seconds before the tower can call it in again
     darkness: 0.66,         // night overlay
+  },
+  // ---- v0.8 Part 2, Level 3 "Mining Town": the right arm is back (tap J), the left arm is in the mine ----
+  mine: {
+    sporeHp: 8,             // spore 6 + 2 for the arm
+    dmg: 1,                 // one arm = light hits only
+    reach: 34,              // px in front of the spore
+    strikeCd: 0.3,          // seconds between strikes
+    guardHp: 4,             // rifle and baton guards in the town (3 strikes, then E finishes)
+    fireCd: 0.8,            // seconds between a rifleman's shots at the spore (Level 1 spore: 0.42)
+    hitMult: 0.8,           // x their normal hit chance (small, dark target)
+    takeHeal: 1,            // HP back from a silent takedown (E from behind / from the ceiling)
+    feedHeal: 2,            // HP back from feeding on a body (6 s cooldown, 2 per area, like Level 1)
+    noise: 200,
+    track: 170,             // px: alerted guards keep seeing the spore this close, even in the dark             // px: a fight wakes up the guards this close
+    town: 0.62, mine: 0.74, // night overlay in town / inside the mine
   },
 };

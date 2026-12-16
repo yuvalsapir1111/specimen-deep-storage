@@ -83,6 +83,7 @@ class Enemy {
       for (const e of game.enemies) if (e.inCone(p.cx, p.cy)) lit = 1;
       return lit > 0.22 || d < (game.form === 'abom' ? 100 : 55) ? 1 : 0;
     }
+    if (game.level === 3 && this.state === 'alert' && d < TUNE.mine.track) return 1;   // Level 3: once a fight is on, they keep track of the spore
     if (!front) return d < 26 ? 0.5 : 0;
     let lit = Level.lightAt(p.cx, p.cy);
     for (const e of game.enemies) if (e.inCone(p.cx, p.cy)) lit = 1;
@@ -190,7 +191,7 @@ class Enemy {
       }
       case 'alert': {
         if (game.form !== 'spore' && this.fear >= 1 && this.kind !== 'agent') { this.panic(); break; }
-        if (this.kind === 'tech') { if (game.level === 2) { this.panic(); break; } mv = this.techAI(dt, p, game); break; }
+        if (this.kind === 'tech') { if (game.level >= 2) { this.panic(); break; } mv = this.techAI(dt, p, game); break; }
         if (this.weapon === 'none') { this.panic(); break; }
         if (this.weapon === 'baton' || this.weapon === 'shield') mv = this.meleeAI(dt, p, see);
         else if (this.weapon === 'flamer') mv = this.flamerAI(dt, p, see, game);
@@ -422,7 +423,8 @@ class Enemy {
     Sfx.play('gunshot');
     FX.flash(m.x, m.y, 90, 0.9, '255,220,150', 0.06);
     FX.shake(0.08);
-    this.cool = this.kind === 'agent' ? 0.9 : game.form !== 'spore' ? 0.75 : 0.42;
+    this.cool = this.kind === 'agent' ? 0.9 : game.form !== 'spore' ? 0.75 : game.level === 3 ? TUNE.mine.fireCd : 0.42;
+    if (game.level === 3) chance *= TUNE.mine.hitMult;
     this.aim = aimed ? 0.15 : 0;
     chance *= 1 - Math.min(0.5, this.fear * 0.5);
     let tx = this.last ? this.last.x : m.x + this.face * 200, ty = this.last ? this.last.y : m.y;
@@ -494,6 +496,7 @@ const PAL = {
   guard: { leg: '#2a2f35', t: '#2d333a', hi: '#4a525b', lo: '#1a1d21', sl: '#30363e' },
   riot: { leg: '#1e2226', t: '#23292e', hi: '#3c454e', lo: '#121518', sl: '#262c31' },
   spec: { leg: '#16181b', t: '#1d2125', hi: '#33393f', lo: '#0c0d0f', sl: '#1a1d21' },
+  miner: { leg: '#3a3428', t: '#5a4a34', hi: '#76644a', lo: '#3a3024', sl: '#5a4a34' },
   tech: { leg: '#4f716c', t: '#6f9a96', hi: '#8fbab6', lo: '#4f716c', sl: '#6f9a96' },
   flamer: { leg: '#a8862a', t: '#b8952a', hi: '#d8b440', lo: '#7a6220', sl: '#b8952a' },
   agent: { leg: '#1c1f24', t: '#b9bcb2', hi: '#d6d8cf', lo: '#8d9088', sl: '#a9aca2' },
@@ -506,7 +509,7 @@ function drawHuman(c, e, x, y, o = {}) {
   const flash = o.flash;
   const P = (px, py, w, h, col) => { c.fillStyle = flash ? '#ffffff' : col; c.fillRect(px, py, w, h); };
   const kind = e.kind, isAgent = kind === 'agent';
-  const pal = PAL[kind] || PAL.guard;
+  const pal = e.miner ? PAL.miner : PAL[kind] || PAL.guard;
   c.save();
   c.translate(Math.round(x + (o.jx || 0)), Math.round(y + (o.jy || 0)));
   c.rotate(o.rot || 0);
@@ -617,6 +620,9 @@ function drawHuman(c, e, x, y, o = {}) {
     if (isAgent) {
       P(-3, -7, 6, 7, SKIN); P(-3, -8, 6, 2, '#2a1d14'); P(-3, -7, 1, 3, '#2a1d14');
       P(1, -5, 1, 1, '#1a1a1a');
+    } else if (e.miner) {   // hard hat with a dead headlamp, dust on the face
+      P(-3, -7, 6, 7, SKIN); P(-3, -3, 6, 3, '#8a7a66'); P(1, -5, 1, 1, '#1a1a1a');
+      P(-4, -10, 8, 3, '#c9a227'); P(-4, -10, 8, 1, '#e8c84a'); P(-5, -8, 10, 1, '#a8861e'); P(3, -9, 2, 2, '#d8d0b0');
     } else if (kind === 'tech') {
       P(-3, -7, 6, 7, SKIN); P(-3, -8, 6, 3, '#4f8a86'); P(0, -3, 3, 3, '#d8e0dc'); P(1, -5, 1, 1, '#1a1a1a');
     } else if (kind === 'flamer') {
