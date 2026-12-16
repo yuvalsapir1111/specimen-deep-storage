@@ -75,7 +75,8 @@ const G = {
     if (this.time - this.lastAlarm > 8) {
       this.lastAlarm = this.time;
       Sfx.play('alarm'); FX.alarmT = 4;
-      if (this.level === 2) UI.radio(pick(['[RECOVERY] Contact! Something small, by the rocks-', '[RECOVERY] It\'s ALIVE. Part of it is alive!', '[TOWER] Movement, grid four! Light it up!']));
+      if (this.level === 3) UI.radio(pick(['[DRYWELL] Contact! It\'s IN the town!', '[DRYWELL] Something on the ground- SHOOT IT!']));
+      else if (this.level === 2) UI.radio(pick(['[RECOVERY] Contact! Something small, by the rocks-', '[RECOVERY] It\'s ALIVE. Part of it is alive!', '[TOWER] Movement, grid four! Light it up!']));
       else if (this.form === 'choir') UI.radio(pick(['[TEAM 3] CONTACT- it has MOUTHS-', '[TEAM 3] Hale\'s body is- why is it SINGING-', '[CTRL] Containment, report. ...Containment?']));
       else if (this.form === 'abom') UI.radio(pick(['[TEAM 6] Contact- it\'s the size of a TRUCK-', '[TEAM 6] Rounds aren\'t doing anything!', '[CTRL] Keep it out of the bay. Whatever it costs.']));
       else if (this.form === 'host') UI.radio(pick(['[TEAM 4] It\'s Hale- it\'s WEARING Hale!', '[TEAM 4] Contact, checkpoint B! Doctor Hale is- oh Christ-', '[TEAM 4] Put her down! PUT HER DOWN!']));
@@ -338,6 +339,7 @@ function newGame() {
 
 function respawn() {
   if (G.level === 2) { crashRespawn(); return; }
+  if (G.level === 3) { mineRespawn(); return; }
   const p = G.player, f = G.flags;
   FX.parts = FX.parts.filter(q => q.kind === 'head'); FX.red = 0; FX.zoomTarget = 0; FX.emitters.length = 0;
   G.state = 'play'; G.feedCd = 0;
@@ -622,9 +624,13 @@ function update(dt) {
   if (G.state === 'launch') { updateLaunch(dt); return; }
   if (G.state === 'crash') { updateCrashCut(dt); return; }
   if (G.state === 'armGet') { updateArmGet(dt); return; }
+  if (G.state === 'larmGet') { updateLarmGet(dt); return; }
+  if (G.state === 'mtake') { updateTake(dt); for (const e of G.enemies) if (e !== G.crash.take?.e) e.update(dt, G.player, G); return; }
+  if (G.state === 'mfeed') { updateMineFeed(dt); for (const e of G.enemies) e.update(dt, G.player, G); return; }
   if (G.state === 'end') {
     G.endT += dt;
-    if (Input.hit('restart')) { if (G.flags.l2done) startLevel2(); else { newGame(); G.state = 'play'; } }
+    if (Input.hit('restart')) { if (G.flags.l3done) startLevel3(); else if (G.flags.l2done) startLevel2(); else { newGame(); G.state = 'play'; } }
+    else if (G.flags.l2done && G.endT > 1.5 && Input.hit('cont')) startLevel3();
     return;
   }
   if (G.state === 'dead') { G.deadT += dt; if (G.deadT > 1.8) respawn(); return; }
@@ -632,6 +638,7 @@ function update(dt) {
 
   const p = G.player;
   if (G.level === 2) { updateCrash(dt); return; }
+  if (G.level === 3) { updateMine(dt); return; }
   if (G.form !== 'spore') { updateHostPlay(dt); return; }
   G.hunt = findHunt();
   if (G.hunt && !G.hunt.blocked && (Input.hit('hunt') || Input.hit('jump'))) {
@@ -692,6 +699,7 @@ function updateHostPlay(dt) {
 // What to do next, shown under the HP bar in every form. why = one dim line the first time it appears.
 function currentObjective() {
   if (G.level === 2) return crashObjective();
+  if (G.level === 3) return mineObjective();
   const p = G.player, f = G.flags, R = Level.REG;
   if (G.form === 'spore') {
     if (p.x < R.cell.x1 && p.y > R.cell.y0) return { text: 'GET OUT OF THE CAGE', why: 'They cut you open at dawn.' };
@@ -735,16 +743,17 @@ function renderWorld() {
   const cy = Math.round(clamp(G.camY + sh.y, 0, Level.H * TILE - VH));
   const p = G.player;
 
-  if (G.level === 2) drawCrashSky(ctx, cx);
+  if (G.level >= 2) drawCrashSky(ctx, cx);
   ctx.drawImage(Level.canvas, cx, cy, VW, VH, 0, 0, VW, VH);
   ctx.drawImage(Level.decals, cx, cy, VW, VH, 0, 0, VW, VH);
   Level.drawDynamic(ctx, cx, cy);
-  if (G.level === 2) drawCrashWorld(ctx, cx, cy); else drawActs(ctx, cx, cy);
+  if (G.level === 2) drawCrashWorld(ctx, cx, cy); else if (G.level === 3) drawMineWorld(ctx, cx, cy); else drawActs(ctx, cx, cy);
   cctx.clearRect(0, 0, VW, VH);
   for (const e of G.enemies) e.draw(cctx, cx, cy);
   if (G.boss) G.boss.draw(cctx, cx, cy);
   if (G.exec && G.exec.pilot) drawPilot(cctx, G.exec.pilot, cx, cy);
   p.draw(cctx, cx, cy, false);
+  if (G.level === 3) drawMineArm(cctx, cx, cy);
   ctx.drawImage(chars, 0, 0);
   FX.drawParticles(ctx, cx, cy);
 
@@ -821,7 +830,7 @@ function renderWorld() {
     ctx.fillStyle = g; ctx.fillRect(p.cx - cx - 22, p.cy - cy - 22, 44, 44);
   }
   FX.drawGlow(ctx, cx, cy);
-  if (G.level === 2) drawCrashGlow(ctx, cx, cy); else drawActsGlow(ctx, cx, cy);
+  if (G.level === 2) drawCrashGlow(ctx, cx, cy); else if (G.level === 3) drawMineGlow(ctx, cx, cy); else drawActsGlow(ctx, cx, cy);
   ctx.globalCompositeOperation = 'source-over';
   p.draw(ctx, cx, cy, true);  // veins glow through the dark
 
@@ -832,7 +841,7 @@ function renderWorld() {
   }
   for (const e of G.enemies) {
     if (!e.active) continue;
-    const x = Math.round(e.x - cx), y = Math.round(e.y - cy);
+    const x = Math.round(e.x - cx), y = Math.round(e.y - cy) + (e.kind === 'dog' ? 30 : 0);
     // "broken" marker: this one can be taken (execution)
     if (G.form !== 'spore' && G.state === 'play' && e.state !== 'patrol' && e.state !== 'idle' && executable(e) && Math.abs(e.x - p.cx) < 80) {
       const pulse = 0.5 + 0.5 * Math.sin(G.time * 12);
@@ -943,6 +952,7 @@ function drawEndScreen() {
   s.save(); s.textAlign = 'center'; s.textBaseline = 'middle';
   s.globalAlpha = Math.min(1, (G.endT - 1.2) / 1);
   s.shadowColor = `rgba(${COL.alienRGB},0.9)`; s.shadowBlur = 14 * k;
+  if (G.flags.l3done) { drawLevel3End(s, k, cx); s.restore(); return; }
   if (G.flags.l2done) { drawLevel2End(s, k, cx); s.restore(); return; }
   if (G.flags.escaped) {
     const f = G.flags, mins = Math.floor(G.time / 60), secs = Math.floor(G.time % 60);
@@ -984,7 +994,8 @@ function frame(now) {
       G.state = 'play';
       const h = location.hash.slice(1);
       if (h === 'crash') startCrashCut();                                             // dev: the shoot-down cutscene, then Level 2
-      else if (h === 'level2' || (Input.hit('cont') && loadSave().reached >= 2)) startLevel2();   // C on the title = continue
+      else if (h === 'level3' || (Input.hit('cont') && loadSave().reached >= 3)) startLevel3();   // C on the title = continue (furthest level)
+      else if (h === 'level2' || (Input.hit('cont') && loadSave().reached >= 2) || (Input.hit('lvl2') && loadSave().reached >= 3)) startLevel2();
       else if (location.hash.length > 1 && location.hash !== '#host' && devStart(location.hash.slice(1))) { /* dev shortcut */ }
       else if (location.hash === '#host') {           // dev shortcut: skip straight to the host section
         G.enemies = G.enemies.filter(e => e.name !== 'Hale');

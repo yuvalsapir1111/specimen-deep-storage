@@ -1,4 +1,7 @@
 'use strict';
+// v0.8.2 (Omri): the three action keys sit side by side: J attack, K special, L take. E and Q still work,
+// but every hint on screen shows K and L. The game's text still says E / Q; this swaps them when drawn.
+const KEYLBL = s => s ? String(s).replace(/\bE\b/g, 'L').replace(/\bQ\b/g, 'K') : s;
 // HUD drawn at display resolution: vein health bar, exposure, "instinct" text, radio log.
 const UI = {
   instinct: null,     // { text, hint, t }
@@ -14,7 +17,7 @@ const UI = {
   // Pacing: a prompt stays up at least HOLD seconds so it can be read; the newest wanted prompt waits
   // in "pending" (null = clear). Warnings that need a reaction right now cut in.
   HOLD: TUNE.promptHold,
-  URGENT: new Set(['HOME. PRESS E.', 'RUN.', 'FREEZE.', 'DODGE.', 'FIRE.', 'TOO BRIGHT.', 'POUNCE.', 'NOW. THE TANK.', 'TAKE IT.', 'FEED.']),
+  URGENT: new Set(['HOME. PRESS E.', 'RUN.', 'FREEZE.', 'DODGE.', 'FIRE.', 'TOO BRIGHT.', 'POUNCE.', 'NOW. THE TANK.', 'TAKE IT.', 'FEED.', 'FIGHT.', 'BEHIND HIM.', 'DROP ON HIM.', 'SMELLED.', 'A DOG.']),
   pending: undefined,
   radioGap: 0,
   // v0.6: a prompt that teaches a key shows until you use that key once while it's up, then never again
@@ -28,8 +31,8 @@ const UI = {
     const h = ' ' + hint.toUpperCase() + ' ', out = [];
     if (/[^A-Z]J[^A-Z]/.test(h)) out.push('light');
     if (/SHIFT/.test(h)) out.push('dodge');
-    if (/[^A-Z]Q[^A-Z]/.test(h)) out.push('ability');
-    if (/[^A-Z]E[^A-Z]/.test(h)) out.push('hunt');
+    if (/[^A-Z][QK][^A-Z]/.test(h)) out.push('ability');
+    if (/[^A-Z][EL][^A-Z]/.test(h)) out.push('hunt');
     if (/SPACE/.test(h)) out.push('jump');
     if (/TAB/.test(h)) out.push('controls');
     if (/[^A-Z]A \/ D[^A-Z]/.test(h)) out.push('left', 'right');
@@ -38,6 +41,10 @@ const UI = {
   },
   say(text, hint = '') {
     if (this.learned.has(text) && !this.ALWAYS.has(text)) return;
+    if (this.tut && !this.URGENT.has(text) && !this.ALWAYS.has(text) && text !== 'HOLD TAB.') {
+      const acts = this.tutActs();
+      if (this.hintActions(hint).some(a => acts.has(a))) return;   // the TRY IT list already teaches this key
+    }
     if (this.LOCKED && text !== 'HOLD TAB.') { this.pending = { text, hint }; return; }
     const cur = this.instinct;
     if (cur && cur.text === text && cur.hint === hint) { this.pending = undefined; return; }
@@ -54,9 +61,61 @@ const UI = {
     if (this.queue.length >= 1) this.queue.length = 0;
     this.queue.push({ text, delay });
   },
+  // ---- v0.8.2 (Daniel): an active tutorial. Each new body / level gets a short TRY IT list that ticks off
+  // as you actually use each key. While it is up, the green prompts that teach the same keys stay quiet.
+  tut: null, tutDone: new Set(), tutPressed: new Set(),
+  TUTS: {
+    spore: { title: 'SPORE', items: [['A / D', 'move', () => UI.tutPressed.has('left') || UI.tutPressed.has('right')], ['SPACE', 'leap', () => UI.tutPressed.has('jump')],
+      ['W', 'climb a wall', () => G.flags.tutClimb], ['L', 'pounce on a human', () => G.form !== 'spore']] },
+    host: { title: 'DR. HALE', items: [['J', 'attack', () => UI.tutPressed.has('light')], ['hold J', 'heavy attack', () => G.flags.heavy], ['SHIFT', 'dodge', () => G.flags.dodged],
+      ['L', 'take a wounded one / feed', () => G.flags.exec || G.flags.fed]] },
+    choir: { title: 'CHOIR: NEW POWERS', items: [['K', 'lash', () => G.flags.whipped], ['hold K', 'scream (stuns)', () => G.flags.screamed], ['SPACE', 'cling to a wall', () => G.flags.clung]] },
+    abom: { title: 'ABOMINATION: NEW POWERS', items: [['hold K', 'charge through them', () => G.flags.dashed], ['K', 'lash', () => G.flags.abomLash], ['L', 'take / feed', () => G.flags.exec || G.flags.fed]] },
+    L2: { title: 'LEVEL 2: NO ARMS', items: [['A / D', 'crawl', () => UI.tutPressed.has('left') || UI.tutPressed.has('right')], ['W', 'climb the rock', () => G.flags.tutClimb],
+      ['L', 'hide inside a crew member', () => G.flags.wore]] },
+    L3: { title: 'LEVEL 3: ONE ARM', items: [['J', 'strike', () => G.flags.struck], ['L', 'take one from behind', () => G.flags.took],
+      ['L', 'feed on a body', () => G.flags.fed], ['L', 'hide inside a miner', () => G.flags.wore]] },
+  },
+  tutActs() { return this.tut ? new Set(this.hintActions(this.tut.items.filter(i => !i.done).map(i => i.key).join(' · '))) : new Set(); },
+  updateTut(dt) {
+    if (typeof G === 'undefined' || G.state !== 'play') return;
+    for (const a of ['left', 'right', 'jump', 'light']) if (Input.hit(a)) this.tutPressed.add(a);
+    if (G.player && (G.player.state === 'wall' || G.player.state === 'ceil')) G.flags.tutClimb = true;
+    const id = G.level > 1 ? 'L' + G.level : G.form;
+    if ((!this.tut || this.tut.id !== id) && !this.tutDone.has(id) && this.TUTS[id] && !this.intro) {
+      const d = this.TUTS[id];
+      this.tut = { id, title: d.title, t: 0, endT: 0, items: d.items.map(([key, label, done]) => ({ key, label, check: done, done: false })) };
+      this.tutPressed.clear();
+    }
+    const tt = this.tut;
+    if (!tt) return;
+    tt.t += dt;
+    for (const it of tt.items) if (!it.done && it.check()) { it.done = true; Sfx.play('tink'); }
+    if (tt.items.every(i => i.done)) { tt.endT += dt; if (tt.endT > 1.6) { this.tutDone.add(tt.id); this.tut = null; } }
+  },
+  drawTut(s, k, ox, oy, font) {
+    const tt = this.tut;
+    if (!tt || G.state !== 'play') return;
+    const x = ox + 8 * k, y0 = oy + 64 * k, a = Math.min(1, tt.t * 3) * (tt.endT > 0 ? Math.max(0, 1 - tt.endT / 1.6) : 1);
+    s.save(); s.globalAlpha = a;
+    const w = 150 * k, h = (13 + tt.items.length * 10) * k;
+    s.fillStyle = 'rgba(6,8,4,0.72)'; s.fillRect(x, y0, w, h);
+    s.strokeStyle = 'rgba(150,200,90,0.55)'; s.lineWidth = Math.max(1, k * 0.8); s.strokeRect(x, y0, w, h);
+    s.textAlign = 'left'; s.textBaseline = 'top';
+    s.font = font(6); s.fillStyle = '#ffd250'; s.fillText('TRY IT · ' + tt.title, x + 5 * k, y0 + 3 * k);
+    tt.items.forEach((it, i) => {
+      const y = y0 + (13 + i * 10) * k;
+      s.font = font(6); const kw = s.measureText(it.key).width + 5 * k;
+      s.fillStyle = it.done ? 'rgba(150,200,90,0.12)' : 'rgba(150,200,90,0.25)'; s.fillRect(x + 5 * k, y - k, kw, 8 * k);
+      s.fillStyle = it.done ? '#7a8a6a' : '#f2ecd8'; s.fillText(it.key, x + 7.5 * k, y);
+      s.fillStyle = it.done ? '#7a8a6a' : '#cfd8b8'; s.fillText(it.label, x + 9 * k + kw, y);
+      if (it.done) { s.fillStyle = COL.alien; s.fillText('✓', x + w - 11 * k, y); }
+    });
+    s.restore();
+  },
   intro: null,
   showIntro(lines) { this.intro = { lines, t: 0 }; },
-  reset() { this.learned.clear(); this.intro = null; this.instinct = null; this.pending = undefined; this.log.length = 0; this.queue.length = 0; this.radioGap = 0; },
+  reset() { this.tut = null; this.tutDone.clear(); this.tutPressed.clear(); this.learned.clear(); this.intro = null; this.instinct = null; this.pending = undefined; this.log.length = 0; this.queue.length = 0; this.radioGap = 0; },
 
   update(dt) {
     if (this.instinct) {
@@ -78,6 +137,7 @@ const UI = {
         this.say('HOLD TAB.', 'TAB: all your controls and powers, any time');   // teach the Tab overlay right away
       }
     }
+    this.updateTut(dt);
     if (this.hpFlash) this.hpFlash.t = Math.max(0, this.hpFlash.t - dt);
     this.objT = (this.objT || 0) + dt;
 
@@ -108,16 +168,19 @@ const UI = {
   // Hold TAB: every control for the body you're in. NEW (gold) / KEPT (purple) tags until used once.
   drawControls(s, k, ox, oy, game, font) {
     const p = game.player, f = G.flags;
-    const l2 = G.level === 2;
+    const l2 = G.level === 2, l3 = G.level === 3;
     const rows = l2 ? [['W A S D', 'move / climb rock'], ['J', 'LOCKED: find your right arm', 'lock'], ['SPACE', 'leap / drop'], ['E', 'hide inside a crew member']]
+      : l3 ? [['W A S D', 'move / climb'], ['J', 'strike (right arm)', f.struck ? '' : 'new'], ['hold J', 'LOCKED: find your left arm', 'lock'], ['SPACE', 'leap / drop'],
+        ['E', 'take one from behind or from above', f.took ? '' : 'new'], ['E', 'feed on a body / hide inside a miner']]
+      : game.form === 'spore' ? [['W A S D', 'move / climb walls'], ['J', 'LOCKED: take over a human first', 'lock'], ['SPACE', 'leap / drop'], ['E', 'pounce on a human']]
       : [['W A S D', 'move'], ['J', 'attack'], ['hold J', 'heavy']];
-    if (l2) { /* Level 2: the spore has no arms */ }
-    else if (game.form === 'spore') rows.push(['SPACE', 'leap / drop'], ['E', 'pounce on a human']);
+    if (l2 || l3 || game.form === 'spore') { /* the spore's own controls (Omri 16.12: never list an attack you don't have) */ }
     else for (const [key, name, tag, flag] of this.ABILITIES[game.form]) {
       const label = { climb: 'cling to a wall (W / S to climb)', dodge: 'dodge', take: 'take / feed (hold)', lash: game.form === 'abom' ? 'lash (W + Q: lash a light)' : 'lash (W + Q: lash a light)', scream: 'scream', charge: 'charge through anything', locked: 'special: LOCKED, mutate first' }[name] || name;
       rows.push([key, label, tag === 'lock' ? 'lock' : tag && !(flag && f[flag]) ? tag : '']);
     }
     const notes = l2 ? ['NO ARMS: you can\'t fight. Searchlights call the soldiers.', 'Inside a host you only hide: no attacks.']
+      : l3 ? ['ONE ARM: light hits only. A fight brings the guards close by.', 'Stay behind them, or drop from the ceiling. Inside a miner you only hide.']
       : game.form === 'spore' ? ['Stay in the dark. Light gives you away.']
       : ['IN DARK: you hit harder, E takes the wounded,', 'and they notice you later. IN LIGHT they see you from far.'].concat(game.form === 'abom' ? ['BLOODLUST: every kill gives back 1 HP.'] : []);
     const w = 250 * k, rh = 11 * k, h = (26 + rows.length * 11 + notes.length * 9 + 6) * k;
@@ -128,7 +191,8 @@ const UI = {
     s.strokeStyle = 'rgba(150,200,90,0.8)'; s.lineWidth = Math.max(1, k); s.strokeRect(x0, y0, w, h);
     s.font = font(8); s.textAlign = 'center'; s.textBaseline = 'top'; s.fillStyle = '#e8e2d0';
     s.fillText({ spore: 'SPORE', host: 'DR. HALE', choir: 'CHOIR', abom: 'ABOMINATION' }[game.form] + ' · CONTROLS', x0 + w / 2, y0 + 7 * k);
-    rows.forEach(([key, label, tag], i) => {
+    rows.forEach(([key0, label0, tag], i) => {
+      const key = KEYLBL(key0), label = KEYLBL(label0);
       const y = y0 + (22 + i * 11) * k;
       s.font = font(6); s.textBaseline = 'top';
       const kw = s.measureText(key).width + 6 * k, kx = x0 + 92 * k - kw;
@@ -226,13 +290,14 @@ const UI = {
       s.fillText('?', bx + br, oyy + br + 0.5 * k);
       s.restore();
       s.font = font(9); s.textAlign = 'left'; s.textBaseline = 'middle';
-      s.fillStyle = 'rgba(0,0,0,0.6)'; s.fillText(obj.text, bx + br * 2 + 5 * k + k, oyy + br + k);
+      const otext = KEYLBL(obj.text);
+      s.fillStyle = 'rgba(0,0,0,0.6)'; s.fillText(otext, bx + br * 2 + 5 * k + k, oyy + br + k);
       s.fillStyle = fresh ? '#ffffff' : '#f3e9c8';
-      s.fillText(obj.text, bx + br * 2 + 5 * k, oyy + br);
+      s.fillText(otext, bx + br * 2 + 5 * k, oyy + br);
       if (obj.why && this.objT < 7) {
         s.globalAlpha = Math.min(1, (7 - this.objT) / 1.5) * 0.85;
         s.textBaseline = 'top'; s.font = font(6, 'italic'); s.fillStyle = '#a8a08a';
-        s.fillText(obj.why, bx + br * 2 + 5 * k, oyy + br * 2 + 3 * k);
+        s.fillText(KEYLBL(obj.why), bx + br * 2 + 5 * k, oyy + br * 2 + 3 * k);
         s.globalAlpha = 1;
       }
     }
@@ -269,17 +334,17 @@ const UI = {
         const d = m.kind === 'down' ? 1 : -1, ay = y - d * (10 * k) + d * bob;
         s.beginPath(); s.moveTo(x - 6 * k, ay - d * 6 * k); s.lineTo(x, ay); s.lineTo(x + 6 * k, ay - d * 6 * k); s.stroke();
         s.beginPath(); s.moveTo(x - 6 * k, ay - d * 11 * k); s.lineTo(x, ay - d * 5 * k); s.lineTo(x + 6 * k, ay - d * 11 * k); s.stroke();
-        if (m.label) s.fillText(m.label, x, ay - d * 19 * k);
+        if (m.label) s.fillText(KEYLBL(m.label), x, ay - d * 19 * k);
       } else if (m.kind === 'danger') {
         s.beginPath(); s.ellipse(x, y, 7 * k, 4 * k, 0, 0, Math.PI * 2); s.stroke();
         s.beginPath(); s.arc(x, y, 2 * k, 0, Math.PI * 2); s.fill();
-        if (m.label) s.fillText(m.label, x, y - 10 * k);
+        if (m.label) s.fillText(KEYLBL(m.label), x, y - 10 * k);
       } else { // prey / use: closing brackets
         const r = (m.kind === 'prey' ? 16 : 12) * k + (1 - pulse) * 4 * k, c = 5 * k;
         for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
           s.beginPath(); s.moveTo(x + sx * r, y + sy * (r - c)); s.lineTo(x + sx * r, y + sy * r); s.lineTo(x + sx * (r - c), y + sy * r); s.stroke();
         }
-        if (m.label) s.fillText(m.label, x, y - r - 7 * k);
+        if (m.label) s.fillText(KEYLBL(m.label), x, y - r - 7 * k);
       }
     }
     s.restore();
@@ -298,8 +363,9 @@ const UI = {
       s.fillStyle = COL.alien;
       let cx = px;
       const jit = Math.floor(game.time * 14);
-      for (let i = 0; i < ins.text.length; i++) {
-        const ch = ins.text[i];
+      const itext = KEYLBL(ins.text);
+      for (let i = 0; i < itext.length; i++) {
+        const ch = itext[i];
         const h = Math.sin(i * 12.9898 + jit * 78.233) * 43758.5453;
         const j = (h - Math.floor(h) - 0.5) * 1.6 * k;
         s.fillText(ch, cx + j, py + j * 0.7);
@@ -309,7 +375,7 @@ const UI = {
         s.shadowBlur = 4 * k;
         s.font = font(7);
         s.fillStyle = 'rgba(210,255,150,0.9)';
-        s.fillText('[' + ins.hint + ']', px, py + 18 * k);
+        s.fillText('[' + KEYLBL(ins.hint) + ']', px, py + 18 * k);
       }
       s.restore();
     }
@@ -337,6 +403,16 @@ const UI = {
       const fresh = this.newPowerT > 0;
       s.fillStyle = fresh ? `rgba(255,210,80,${0.6 + 0.4 * Math.sin(game.time * 8)})` : 'rgba(200,200,180,0.45)';
       s.fillText(fresh ? 'NEW POWER · hold TAB' : 'hold TAB · controls', ox + (VW - 8) * k, oy + 8 * k);
+      s.restore();
+    }
+    if (!Input.held('controls')) this.drawTut(s, k, ox, oy, font);
+    // v0.8.2 (Daniel): the mutation names what you just got, big, on the letterbox
+    if (G.state === 'mutate' && G.mut && G.mut.t > 1) {
+      const lines = G.mut.kind === 'choir' ? ['NEW POWERS', 'K  lash        hold K  scream (stuns everyone close)'] : ['NEW POWERS', 'hold K  charge through anything        BLOODLUST: kills heal you'];
+      s.save(); s.globalAlpha = Math.min(1, (G.mut.t - 1) * 2); s.textAlign = 'center'; s.textBaseline = 'middle';
+      s.shadowColor = 'rgba(255,200,60,0.9)'; s.shadowBlur = 8 * k;
+      s.font = font(11); s.fillStyle = '#ffd250'; s.fillText(lines[0], ox + VW / 2 * k, oy + (VH - 26) * k);
+      s.shadowBlur = 0; s.font = font(8); s.fillStyle = '#f2ecd8'; s.fillText(lines[1], ox + VW / 2 * k, oy + (VH - 13) * k);
       s.restore();
     }
     if (this.intro) this.drawIntro(s, k, ox, oy, font);

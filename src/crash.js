@@ -17,6 +17,11 @@ const CR = {
 // ---------- saving (localStorage) ----------
 const SAVE_KEY = 'specimen.save.v1';
 function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { return {}; } }
+// A respawn point that is never inside rock (Omri 16.12: you respawned in a wall in Level 2).
+function safeX(x0) {
+  for (let k = 0; k < 14; k++) for (const d of [k, -k]) { const x = x0 + d * TILE; if (!Level.solidPx(x + 1, 280) && !Level.solidPx(x + 11, 280) && !Level.solidPx(x + 6, 270)) return x; }
+  return x0;
+}
 function writeSave(o) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign(loadSave(), o))); } catch (e) { /* private mode */ } }
 
 // ---------- the map ----------
@@ -283,7 +288,7 @@ function updateCrash(dt) {
   }
 
   // checkpoints
-  for (let i = C.cp; i < CR.CPS.length; i++) if (p.cx > CR.CPS[i] * TILE && !C.disg) { C.cp = i + 1; G.checkpoint = { x: CR.CPS[i] * TILE + 4, y: 288 - 12 }; }
+  for (let i = C.cp; i < CR.CPS.length; i++) if (p.cx > CR.CPS[i] * TILE && !C.disg) { C.cp = i + 1; G.checkpoint = { x: safeX(CR.CPS[i] * TILE + 4), y: 288 - 12 }; }
 
   crashPrompts(dt, spot);
 
@@ -350,7 +355,7 @@ function updateDisguise(dt) {
   e.pose = { headTilt: 0.15 * Math.sin(d.t * 2) };        // the walk is a little wrong
   p.x = e.x - p.w / 2; p.y = e.y - 40;
   for (const o of G.enemies) {
-    if (o.kind === 'guard' && o.alive && !o.crewTalk && o.state !== 'alert' && Math.abs(o.x - e.x) < 48) { o.crewTalk = true; o.say(pick(CR.CREW_TALK), 2.4); }
+    if (o.kind === 'guard' && o.alive && !o.crewTalk && o.state !== 'alert' && Math.abs(o.x - e.x) < 48) { o.crewTalk = true; o.say(pick(G.level === 3 ? MN.TALK : CR.CREW_TALK), 2.4); }
   }
   if (d.t > 0.4 && (Input.hit('hunt') || Input.hit('jump'))) endDisguise();
 }
@@ -471,7 +476,14 @@ function drawCrashGlow(c, cx, cy) {
     fg.addColorStop(0, 'rgba(255,140,50,0.55)'); fg.addColorStop(1, 'rgba(255,70,20,0)');
     c.fillStyle = fg; c.beginPath(); c.moveTo(fx - 7, fy); c.quadraticCurveTo(fx, fy - fh * 2.2, fx + 7, fy); c.fill();
   }
-  // the host you're riding: its eyes glow, so you can tell which one is you
+  drawHostEyes(c, cx, cy);
+  // smoke and embers off the wreck
+  if (G.state === 'play' && Math.random() < 0.25 && G.camX < 30 * TILE) FX.fire(rand(7, 18) * 16, rand(230, 260), { n: 1, ang: -Math.PI / 2, spread: 0.4, spd: 1.2, life: 1.2 });
+  drawMoonGlow(c, cx);
+  if (G.crash && G.crash.arm) { const a = G.crash.arm; c.save(); c.globalAlpha = Math.min(1, a.t); drawFloatingArm(c, cx, cy, a.t); c.restore(); }
+}
+// The host you're riding: its eyes glow, so you can tell which one is you (Levels 2 and 3).
+function drawHostEyes(c, cx, cy) {
   const d = G.crash && G.crash.disg;
   if (d) {
     const e = d.e, ex = e.x + e.face * 3 - cx, ey = e.eyeY - 2 - cy;
@@ -482,14 +494,13 @@ function drawCrashGlow(c, cx, cy) {
     bg.addColorStop(0, `rgba(${COL.alienRGB},0.12)`); bg.addColorStop(1, `rgba(${COL.alienRGB},0)`);
     c.fillStyle = bg; c.fillRect(e.x - cx - 40, e.y - 70 - cy, 80, 80);
   }
-  // smoke and embers off the wreck
-  if (G.state === 'play' && Math.random() < 0.25 && G.camX < 30 * TILE) FX.fire(rand(7, 18) * 16, rand(230, 260), { n: 1, ang: -Math.PI / 2, spread: 0.4, spd: 1.2, life: 1.2 });
-  // the moon's glow survives the night overlay
+}
+// The moon's glow survives the night overlay.
+function drawMoonGlow(c, cx) {
   const mx = 470 - cx * 0.03, my = 58;
   const mg = c.createRadialGradient(mx, my, 0, mx, my, 50);
   mg.addColorStop(0, 'rgba(210,215,200,0.35)'); mg.addColorStop(1, 'rgba(210,215,200,0)');
   c.fillStyle = mg; c.fillRect(mx - 50, my - 50, 100, 100);
-  if (G.crash && G.crash.arm) { const a = G.crash.arm; c.save(); c.globalAlpha = Math.min(1, a.t); drawFloatingArm(c, cx, cy, a.t); c.restore(); }
 }
 
 // ---------- the shoot-down cutscene (screen space) ----------
@@ -649,7 +660,9 @@ function drawContinueLine() {
   const s = sctx, k = K, cx = OX + VW * K / 2;
   s.save(); s.textAlign = 'center'; s.textBaseline = 'middle';
   s.fillStyle = COL.alien; s.font = `bold ${Math.round(8 * k)}px "Courier New", monospace`;
-  s.fillText('C: CONTINUE FROM LEVEL 2', cx, OY + 232 * k);
+  const lv = Math.min(3, loadSave().reached || 2);
+  s.fillText(`C: CONTINUE FROM LEVEL ${lv}`, cx, OY + 232 * k);
+  if (lv >= 3) { s.fillStyle = '#9aa58a'; s.font = `${Math.round(7 * k)}px "Courier New", monospace`; s.fillText('2: PLAY LEVEL 2 AGAIN', cx, OY + 246 * k); }
   s.restore();
 }
 function drawLevel2End(s, k, cx) {
@@ -672,7 +685,7 @@ function drawLevel2End(s, k, cx) {
   s.fillStyle = '#d8e0c0'; s.font = `${Math.round(8 * k)}px "Courier New", monospace`;
   s.fillText('BODY 1 / 5     J: attack is back', cx, OY + 252 * k);
   s.fillStyle = '#6d7663';
-  s.fillText('Your left arm is in the mining town. Level 3 is coming soon.', cx, OY + 276 * k);
+  s.fillText('Your left arm is in the mining town.', cx, OY + 276 * k);
   s.fillStyle = '#d8e0c0';
-  s.fillText('Press R to play Level 2 again', cx, OY + 306 * k);
+  s.fillText('Press C to go on to Level 3     R to play Level 2 again', cx, OY + 306 * k);
 }

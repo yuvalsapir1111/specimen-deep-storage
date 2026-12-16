@@ -10,9 +10,9 @@ const Input = (() => {
     // v0.4 layout (playtests: the old 4-cluster layout confused every tester):
     //   WASD move, Space leap, J attack (hold J = heavy), Shift dodge, E take/feed, Q special. Keyboard only (Omer, 15.12).
     // H / L stay as silent aliases for Q / E.
-    jump: ['Space'], hunt: ['KeyE', 'KeyL'], restart: ['KeyR'], controls: ['Tab'], cont: ['KeyC'],
+    jump: ['Space'], hunt: ['KeyE', 'KeyL'], restart: ['KeyR'], controls: ['Tab'], cont: ['KeyC'], lvl2: ['Digit2'],
     light: ['KeyJ'], heavy: ['KeyJ'],   // v0.6 (Omer): keyboard only. Tap J = attack, hold J = heavy
-    dodge: ['ShiftLeft', 'ShiftRight'], ability: ['KeyQ', 'KeyH'],
+    dodge: ['ShiftLeft', 'ShiftRight'], ability: ['KeyQ', 'KeyH', 'KeyK'],   // v0.8.2 (Omri): J K L side by side. L = take (was E), K = special (was Q)
   };
   const BUFFER = 9; // steps (0.15s)
   // double-tap a direction to dodge that way: second press within TAP steps of the first
