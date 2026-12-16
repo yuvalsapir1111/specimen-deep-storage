@@ -39,6 +39,7 @@ const Level = (() => {
   }
   // How dark the overlay is at this x (bigger, colder rooms are lit better).
   function darkAt(x) {
+    if (L.mode === 2) return TUNE.crash.darkness;
     if (x < 2400) return 0.7;
     if (x < REG.arch.x0) return 0.58;
     if (x < REG.arch.x1) return 0.66;
@@ -47,7 +48,22 @@ const Level = (() => {
     return 0.48;
   }
 
+  // Level 1 = the facility (build). Other levels bring their own layout and art (buildCustom).
+  function span() { return L.mode === 2 ? L.endX : W * TILE; }
+  function buildCustom(mode, layout, painter, endX) {
+    lamps.length = 0; vents.length = 0; doors.length = 0;
+    L.mode = mode; L.endX = endX;
+    layout({ fill, set, get, addLamp, addHang, lamps, W, H });
+    const pw = W * TILE, ph = H * TILE;
+    L.canvas = makeCanvas(pw, ph);
+    L.emissive = makeCanvas(pw, ph);
+    L.decals = makeCanvas(pw, ph);
+    L.dctx = L.decals.getContext('2d');
+    painter(L.canvas.getContext('2d'), L.emissive.getContext('2d'), { get, W, H });
+  }
+
   function build() {
+    L.mode = 1;
     lamps.length = 0; vents.length = 0; doors.length = 0;
     fill(0, 0, W - 1, H - 1, T.ROCK);
     // Containment cell 09
@@ -145,6 +161,9 @@ const Level = (() => {
       if (l.kind === 'stone') { l.i = l.base * (0.6 + 0.4 * Math.sin(time * 3)) * m; continue; }
       if (l.kind === 'heart') { const b = (time * 1.3) % 1; l.i = l.base * (b < 0.1 || (b > 0.2 && b < 0.3) ? 1 : 0.4) * m; continue; }
       if (l.kind === 'ship') { l.i = l.base * (0.7 + 0.3 * Math.sin(time * 1.7)) * m; continue; }
+      if (l.kind === 'search') { l.ph += dt * l.spd; l.x = lerp(l.a, l.b, 0.5 + 0.5 * Math.sin(l.ph)); continue; }
+      if (l.kind === 'fire') { l.i = l.base * (0.78 + 0.16 * Math.sin(time * 11 + l.x) + rand(-0.06, 0.06)); continue; }
+      if (l.kind === 'part') { l.i = l.base * (0.7 + 0.3 * Math.sin(time * 3)) * m; continue; }
       if (l.kind === 'fanglow') { l.i = l.base * (0.7 + 0.3 * Math.sin(time * 20)) * m; continue; }
       if (l.dead) { l.on = 0; continue; }
       if (!l.flicker) continue;
@@ -666,6 +685,6 @@ const Level = (() => {
     }
   }
 
-  Object.assign(L, { W, H, REG, DOOR, lamps, vents, doors, get, build, solidPx, los, lightAt, ventAt, updateLamps, drawDynamic, setDoor, doorAt, darkAt });
+  Object.assign(L, { W, H, REG, DOOR, lamps, vents, doors, get, build, buildCustom, span, solidPx, los, lightAt, ventAt, updateLamps, drawDynamic, setDoor, doorAt, darkAt });
   return L;
 })();

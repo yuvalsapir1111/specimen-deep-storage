@@ -12,7 +12,7 @@ const grain = makeCanvas(160, 160);
   g.putImageData(img, 0, 0);
 }
 
-let K = 1, OX = 0, OY = 0, scanPattern = null, grainPattern = null, vignette = null;
+let K = 1, OX = 0, OY = 0, scanPattern = null, grainPattern = null, vignette = null, overlays = [];
 function resize() {
   const dpr = window.devicePixelRatio || 1;
   // Backing resolution is capped (TUNE.maxRenderScale): a 4K or high-DPI screen used to render every
@@ -36,6 +36,20 @@ function resize() {
   const vg = vc.createRadialGradient(cxs, cys, VH * K * 0.35, cxs, cys, VW * K * 0.62);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.75)');
   vc.fillStyle = vg; vc.fillRect(OX, OY, VW * K, VH * K);
+  // v0.7 perf: grain + scanlines + vignette baked into a few full-screen overlays, once per resize.
+  // They used to be two full-screen pattern fills every frame (about 13 ms of the 15 ms present() took at 1080p).
+  // Same look: source-over layers composite the same way baked or live; the grain still flickers by cycling variants.
+  overlays = [];
+  for (let i = 0; i < 4; i++) {
+    const o = makeCanvas(screen.width, screen.height), oc = o.getContext('2d');
+    const gx = Math.random() * 160, gy = Math.random() * 160;
+    oc.globalAlpha = 0.05; oc.save(); oc.translate(-gx, -gy);
+    oc.fillStyle = oc.createPattern(grain, 'repeat'); oc.fillRect(OX + gx, OY + gy, VW * K, VH * K);
+    oc.restore(); oc.globalAlpha = 1;
+    oc.fillStyle = oc.createPattern(sp, 'repeat'); oc.fillRect(OX, OY, VW * K, VH * K);
+    oc.drawImage(vignette, 0, 0);
+    overlays.push(o);
+  }
 }
 addEventListener('resize', resize);
 
@@ -44,7 +58,7 @@ const START = { x: 6 * TILE, y: 288 - 12 };
 const G = {
   state: 'title', time: 0, camX: 0, camY: 0, player: new Player(START.x, START.y),
   enemies: [], checkpoint: { ...START }, flags: {}, seq: null, deadT: 0, endT: 0,
-  exposure: 0, feedCd: 0, feedsByZone: {}, hunt: null, tutIndex: 0, lastAlarm: -99, form: 'spore', exec: null, feed: null, boss: null, mut: null, launch: null,
+  level: 1, crash: null, exposure: 0, feedCd: 0, feedsByZone: {}, hunt: null, tutIndex: 0, lastAlarm: -99, form: 'spore', exec: null, feed: null, boss: null, mut: null, launch: null,
 
   onSuspicious(e) {
     if (!this.flags.warned) { this.flags.warned = true; }
@@ -61,7 +75,8 @@ const G = {
     if (this.time - this.lastAlarm > 8) {
       this.lastAlarm = this.time;
       Sfx.play('alarm'); FX.alarmT = 4;
-      if (this.form === 'choir') UI.radio(pick(['[TEAM 3] CONTACT- it has MOUTHS-', '[TEAM 3] Hale\'s body is- why is it SINGING-', '[CTRL] Containment, report. ...Containment?']));
+      if (this.level === 2) UI.radio(pick(['[RECOVERY] Contact! Something small, by the rocks-', '[RECOVERY] It\'s ALIVE. Part of it is alive!', '[TOWER] Movement, grid four! Light it up!']));
+      else if (this.form === 'choir') UI.radio(pick(['[TEAM 3] CONTACT- it has MOUTHS-', '[TEAM 3] Hale\'s body is- why is it SINGING-', '[CTRL] Containment, report. ...Containment?']));
       else if (this.form === 'abom') UI.radio(pick(['[TEAM 6] Contact- it\'s the size of a TRUCK-', '[TEAM 6] Rounds aren\'t doing anything!', '[CTRL] Keep it out of the bay. Whatever it costs.']));
       else if (this.form === 'host') UI.radio(pick(['[TEAM 4] It\'s Hale- it\'s WEARING Hale!', '[TEAM 4] Contact, checkpoint B! Doctor Hale is- oh Christ-', '[TEAM 4] Put her down! PUT HER DOWN!']));
       else UI.radio(src.kind === 'agent' ? '[HALE] It\'s here! It\'s IN here!' : pick(['[TEAM 2] CONTACT! It\'s on the ceiling-', '[TEAM 2] Movement! Light it up!', '[TEAM 2] I see it! Small, fast-']));
@@ -316,11 +331,13 @@ function newGame() {
   G.form = 'spore';
   G.player = new Player(START.x, START.y);
   G.checkpoint = { ...START };
+  G.level = 1; G.crash = null;
   G.flags = {}; G.feedCd = 0; G.feedsByZone = {}; G.tutIndex = 0; G.seq = null; G.exec = null; G.feed = null; G.time = 0; G.mut = null; G.launch = null;
   G.camX = 0; G.camY = 0; G.lastAlarm = -99;
 }
 
 function respawn() {
+  if (G.level === 2) { crashRespawn(); return; }
   const p = G.player, f = G.flags;
   FX.parts = FX.parts.filter(q => q.kind === 'head'); FX.red = 0; FX.zoomTarget = 0; FX.emitters.length = 0;
   G.state = 'play'; G.feedCd = 0;
@@ -603,11 +620,18 @@ function update(dt) {
   if (G.state === 'exec') { updateExec(dt); for (const e of G.enemies) if (e !== G.exec?.e) e.update(dt, G.player, G); return; }
   if (G.state === 'mutate') { updateMutation(dt); G.form = G.player.form; return; }
   if (G.state === 'launch') { updateLaunch(dt); return; }
-  if (G.state === 'end') { G.endT += dt; if (Input.hit('restart')) { newGame(); G.state = 'play'; } return; }
+  if (G.state === 'crash') { updateCrashCut(dt); return; }
+  if (G.state === 'armGet') { updateArmGet(dt); return; }
+  if (G.state === 'end') {
+    G.endT += dt;
+    if (Input.hit('restart')) { if (G.flags.l2done) startLevel2(); else { newGame(); G.state = 'play'; } }
+    return;
+  }
   if (G.state === 'dead') { G.deadT += dt; if (G.deadT > 1.8) respawn(); return; }
   if (G.state !== 'play') return;
 
   const p = G.player;
+  if (G.level === 2) { updateCrash(dt); return; }
   if (G.form !== 'spore') { updateHostPlay(dt); return; }
   G.hunt = findHunt();
   if (G.hunt && !G.hunt.blocked && (Input.hit('hunt') || Input.hit('jump'))) {
@@ -667,6 +691,7 @@ function updateHostPlay(dt) {
 
 // What to do next, shown under the HP bar in every form. why = one dim line the first time it appears.
 function currentObjective() {
+  if (G.level === 2) return crashObjective();
   const p = G.player, f = G.flags, R = Level.REG;
   if (G.form === 'spore') {
     if (p.x < R.cell.x1 && p.y > R.cell.y0) return { text: 'GET OUT OF THE CAGE', why: 'They cut you open at dawn.' };
@@ -693,7 +718,7 @@ function updateCamera() {
   else if (G.state === 'launch') { tx = ACT.ship.x - VW / 2; ty = ACT.ship.y - ACT.ship.lift - VH / 2 + 20; }
   else if (G.state === 'mutate') { tx = p.cx - VW / 2; ty = p.cy - VH / 2; }
   else { tx = p.cx - VW / 2 + p.face * (G.form === 'spore' ? 40 : G.form === 'abom' ? 60 : 50); ty = p.cy - VH / 2 - (G.form === 'abom' ? 10 : 0); }
-  G.camX = lerp(G.camX, clamp(tx, 0, Level.W * TILE - VW), 0.08);
+  G.camX = lerp(G.camX, clamp(tx, 0, Level.span() - VW), 0.08);
   G.camY = lerp(G.camY, clamp(ty, 0, Level.H * TILE - VH), 0.08);
 }
 
@@ -706,14 +731,15 @@ function conePath(c, ox, oy, pts) {
 
 function renderWorld() {
   const sh = FX.shakeOffset(G.time);
-  const cx = Math.round(clamp(G.camX + sh.x, 0, Level.W * TILE - VW));
+  const cx = Math.round(clamp(G.camX + sh.x, 0, Level.span() - VW));
   const cy = Math.round(clamp(G.camY + sh.y, 0, Level.H * TILE - VH));
   const p = G.player;
 
+  if (G.level === 2) drawCrashSky(ctx, cx);
   ctx.drawImage(Level.canvas, cx, cy, VW, VH, 0, 0, VW, VH);
   ctx.drawImage(Level.decals, cx, cy, VW, VH, 0, 0, VW, VH);
   Level.drawDynamic(ctx, cx, cy);
-  drawActs(ctx, cx, cy);
+  if (G.level === 2) drawCrashWorld(ctx, cx, cy); else drawActs(ctx, cx, cy);
   cctx.clearRect(0, 0, VW, VH);
   for (const e of G.enemies) e.draw(cctx, cx, cy);
   if (G.boss) G.boss.draw(cctx, cx, cy);
@@ -795,7 +821,7 @@ function renderWorld() {
     ctx.fillStyle = g; ctx.fillRect(p.cx - cx - 22, p.cy - cy - 22, 44, 44);
   }
   FX.drawGlow(ctx, cx, cy);
-  drawActsGlow(ctx, cx, cy);
+  if (G.level === 2) drawCrashGlow(ctx, cx, cy); else drawActsGlow(ctx, cx, cy);
   ctx.globalCompositeOperation = 'source-over';
   p.draw(ctx, cx, cy, true);  // veins glow through the dark
 
@@ -876,16 +902,8 @@ function present() {
     sctx.drawImage(view, sx, sy, sw, sh, OX - o, OY + o * 0.3, VW * K, VH * K);
     sctx.globalAlpha = 1; sctx.globalCompositeOperation = 'source-over';
   }
-  // grain, scanlines, vignette
-  sctx.globalAlpha = 0.05;
-  const gx = Math.random() * 160, gy = Math.random() * 160;
-  sctx.save(); sctx.translate(-gx, -gy);
-  sctx.fillStyle = grainPattern;
-  sctx.fillRect(OX + gx, OY + gy, VW * K, VH * K);
-  sctx.restore();
-  sctx.globalAlpha = 1;
-  sctx.fillStyle = scanPattern; sctx.fillRect(OX, OY, VW * K, VH * K);
-  sctx.drawImage(vignette, 0, 0);
+  // grain, scanlines, vignette: one pre-baked layer (a random one of 4, so the grain still flickers)
+  sctx.drawImage(overlays[(Math.random() * overlays.length) | 0], 0, 0);
   // letterbox bars during the sequence
   if (G.state === 'seq' || G.state === 'mutate' || G.state === 'launch') {
     const st = G.seq ? G.seq.t : G.mut ? G.mut.t : G.launch ? G.launch.t : 1;
@@ -925,6 +943,7 @@ function drawEndScreen() {
   s.save(); s.textAlign = 'center'; s.textBaseline = 'middle';
   s.globalAlpha = Math.min(1, (G.endT - 1.2) / 1);
   s.shadowColor = `rgba(${COL.alienRGB},0.9)`; s.shadowBlur = 14 * k;
+  if (G.flags.l2done) { drawLevel2End(s, k, cx); s.restore(); return; }
   if (G.flags.escaped) {
     const f = G.flags, mins = Math.floor(G.time / 60), secs = Math.floor(G.time % 60);
     s.fillStyle = COL.alien; s.font = `bold ${Math.round(26 * k)}px "Courier New", monospace`;
@@ -963,7 +982,10 @@ function frame(now) {
     if (Input.anyHit()) {
       Sfx.init(); Sfx.startDrone();
       G.state = 'play';
-      if (location.hash.length > 1 && location.hash !== '#host' && devStart(location.hash.slice(1))) { /* dev shortcut */ }
+      const h = location.hash.slice(1);
+      if (h === 'crash') startCrashCut();                                             // dev: the shoot-down cutscene, then Level 2
+      else if (h === 'level2' || (Input.hit('cont') && loadSave().reached >= 2)) startLevel2();   // C on the title = continue
+      else if (location.hash.length > 1 && location.hash !== '#host' && devStart(location.hash.slice(1))) { /* dev shortcut */ }
       else if (location.hash === '#host') {           // dev shortcut: skip straight to the host section
         G.enemies = G.enemies.filter(e => e.name !== 'Hale');
         startHost(140 * 16, 1, 6);
@@ -974,6 +996,7 @@ function frame(now) {
       Input.endStep();
     }
     renderTitle(); present(); drawTitleText();
+    if (loadSave().reached >= 2) drawContinueLine();
     requestAnimationFrame(frame); return;
   }
 
@@ -982,6 +1005,7 @@ function frame(now) {
   let steps = 0;
   while (acc >= DT && steps < 5) { update(DT); Input.endStep(); acc -= DT; steps++; }
   updateCamera();
+  if (G.state === 'crash') { drawCrashCut(ctx); present(); drawCrashCutText(); requestAnimationFrame(frame); return; }
   renderWorld(); present();
   if (G.state === 'end') drawEndScreen();
   else UI.draw(sctx, K, OX, OY, { objective: G.state === 'play' || G.state === 'dead' ? currentObjective() : null, player: G.player, time: G.time, exposure: G.exposure, feedCd: G.feedCd, camX: G.camX, camY: G.camY, form: G.form, enemies: G.boss ? G.enemies.concat([G.boss]) : G.enemies, boss: G.boss, unmasked: G.enemies.some(e => e.alive && e.state === 'alert') });
