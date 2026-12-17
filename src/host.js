@@ -38,7 +38,7 @@ class Host {
 
   setForm(form) {
     const f = FORMS[form];
-    this.form = form; this.w = f.w; this.h = f.h; this.maxHp = f.maxHp; this.spd = f.spd; this.atkTable = f.atk;
+    this.form = form; this.w = f.w; this.h = f.h; this.maxHp = f.maxHp + (typeof G !== 'undefined' && G.level === 1 && G.flags && G.flags.bonusHp || 0); this.spd = f.spd; this.atkTable = f.atk;
   }
 
   reset(x, footY, hp) {

@@ -505,7 +505,7 @@ function drawMoonGlow(c, cx) {
 
 // ---------- the shoot-down cutscene (screen space) ----------
 function startCrashCut() {
-  G.state = 'crash'; G.cut = { t: 0, trail: [], marks: {}, parts: null };
+  G.state = 'crash'; G.cut = { t: 0, trail: [], marks: {}, parts: null, secrets: G.level === 1 ? Secrets.found.size : null };
   UI.clear(); UI.queue.length = 0;
   Sfx.play('quake');
 }
@@ -651,6 +651,7 @@ function drawCrashCutText() {
   line('[CTRL] It\'s airborne. Bring it down.', 30, Math.min(t - 1.8, 4.4 - t) * 2, 8, '#9aa58a');
   line('They took you apart.', 120, Math.min((t - 14) * 1.5, CUT_END - 0.6 - t), 16, COL.alien);
   line('Take yourself back.', 146, Math.min((t - 14.6) * 1.5, CUT_END - 0.6 - t), 16, COL.alien);
+  if (G.cut && G.cut.secrets !== null) line(`LEVEL 1 SECRETS FOUND  ${G.cut.secrets} / ${Secrets.list.length}     best ${(loadSave().secrets || []).length} / ${Secrets.list.length}`, 200, Math.min((t - 15) * 1.5, CUT_END - 0.6 - t), 8, '#ffd250');
   if (t > TUNE.introLock) { s.globalAlpha = 0.6; s.textAlign = 'right'; s.fillStyle = '#9aa58a'; s.font = `${Math.round(6 * k)}px "Courier New", monospace`; s.fillText('press any key to skip', OX + (VW - 10) * k, OY + (VH - 10) * k); }
   s.restore();
 }

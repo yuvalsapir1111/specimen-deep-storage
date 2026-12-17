@@ -164,6 +164,7 @@ function hostCombat() {
     G.camX += p.face * (heavy ? 5 : 2);
     Sfx.play(d.snd);
     if (killed) { Sfx.play('bone'); FX.splat(e.x + p.face * 10, e.y - 30, p.face, 0.6); }
+    if (!G.flags.slowmo && G.level === 1) { G.flags.slowmo = true; Tut1.slowT = TUNE.tut.slowmoTime; }   // v0.9: the first strike lands in slow motion
     if (a.name === 'l3') G.flags.combo3 = true;
     if (heavy) G.flags.heavy = true;
     if (ambush && killed) G.flags.silentKill = true;
@@ -328,7 +329,7 @@ function updateAmbush(dt) {
 function newGame() {
   Level.build();
   spawnEnemies();
-  FX.reset(); UI.reset();
+  FX.reset(); UI.reset(); Tut1.reset(); Secrets.init();
   G.form = 'spore';
   G.player = new Player(START.x, START.y);
   G.checkpoint = { ...START };
@@ -417,7 +418,7 @@ function updateTutorial() {
     if (G.hunt.blocked) {
       markEyes(G.enemies.filter(o => o !== e && o.alive && Math.abs(o.x - e.x) < 170 && Math.abs(o.y - e.y) < 40));
       UI.say('TOO MANY.', 'wait until it is alone');
-    } else { UI.mark(e.x, e.eyeY, 'prey', 'E'); UI.say('POUNCE.', 'E'); }
+    } else { UI.mark(e.x, e.eyeY, 'prey'); Tut1.cue('latch', e.x, e.eyeY - 22, 'L'); UI.say('POUNCE.', 'E'); }   // v0.9: a pulsing L over her head
     return;
   }
 
@@ -520,6 +521,7 @@ function startPossession(h) {
   e.state = 'seq'; e.moving = false;
   e.face = p.cx > e.x ? 1 : -1;  // looks up at it at the last moment
   UI.clear();
+  Tut1.pop('latch');
   Sfx.play('screech');
 }
 
@@ -602,6 +604,11 @@ function updateSeq(dt) {
 
 // ------------------------------------------------------------------
 function update(dt) {
+  Tut1.beginStep();
+  updateStep(dt);
+  if (G.level === 1) { Tut1.update(dt); Tut1.endStep(dt); }
+}
+function updateStep(dt) {
   G.time += dt;
   UI.marks.length = 0;
   Level.updateLamps(dt, G.time);
@@ -667,7 +674,7 @@ function update(dt) {
 function updateHostPlay(dt) {
   const p = G.player;
   G.form = p.form;
-  if (Input.hit('hunt') && !actsInteract()) tryGrab();
+  if (Input.hit('hunt') && !actsInteract() && !Secrets.interact()) tryGrab();
   if (G.state !== 'play') return;
   updateFeed(dt);
   p.update(dt);
@@ -683,6 +690,8 @@ function updateHostPlay(dt) {
   if (p.form === 'host' && !G.flags.cleared) updateHostTutorial(); else actsTutorial();
   updateAmbush(dt);
   updateActs(dt);
+  Secrets.update(dt);
+  tut1Logic(dt);
   if (!G.flags.hostIntro) {
     G.flags.hostIntro = true;
     UI.radio('[CTRL] Hale, you are NOT cleared for Sector 4. Hale?', 2);
@@ -747,7 +756,7 @@ function renderWorld() {
   ctx.drawImage(Level.canvas, cx, cy, VW, VH, 0, 0, VW, VH);
   ctx.drawImage(Level.decals, cx, cy, VW, VH, 0, 0, VW, VH);
   Level.drawDynamic(ctx, cx, cy);
-  if (G.level === 2) drawCrashWorld(ctx, cx, cy); else if (G.level === 3) drawMineWorld(ctx, cx, cy); else drawActs(ctx, cx, cy);
+  if (G.level === 2) drawCrashWorld(ctx, cx, cy); else if (G.level === 3) drawMineWorld(ctx, cx, cy); else { drawActs(ctx, cx, cy); Secrets.drawWorld(ctx, cx, cy); drawTut1World(ctx, cx, cy); }
   cctx.clearRect(0, 0, VW, VH);
   for (const e of G.enemies) e.draw(cctx, cx, cy);
   if (G.boss) G.boss.draw(cctx, cx, cy);
@@ -1012,6 +1021,7 @@ function frame(now) {
   }
 
   if (FX.hitstop > 0) { FX.hitstop -= el; el = 0; }
+  if (Tut1.slowT > 0) { Tut1.slowT -= el; el *= TUNE.tut.slowmo; }
   acc += el;
   let steps = 0;
   while (acc >= DT && steps < 5) { update(DT); Input.endStep(); acc -= DT; steps++; }
@@ -1020,6 +1030,7 @@ function frame(now) {
   renderWorld(); present();
   if (G.state === 'end') drawEndScreen();
   else UI.draw(sctx, K, OX, OY, { objective: G.state === 'play' || G.state === 'dead' ? currentObjective() : null, player: G.player, time: G.time, exposure: G.exposure, feedCd: G.feedCd, camX: G.camX, camY: G.camY, form: G.form, enemies: G.boss ? G.enemies.concat([G.boss]) : G.enemies, boss: G.boss, unmasked: G.enemies.some(e => e.alive && e.state === 'alert') });
+  if (G.state !== 'end' && G.level === 1) Tut1.draw(sctx, K, OX, OY);
   if (G.state === 'dead') {
     sctx.fillStyle = `rgba(0,0,0,${Math.min(1, G.deadT / 1.4)})`; sctx.fillRect(OX, OY, VW * K, VH * K);
   }

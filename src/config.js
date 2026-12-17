@@ -43,7 +43,7 @@ function makeCanvas(w, h) {
 // TUNE: every balance / feel number added from playtests lives here (v0.4+).
 // Change these, not the game files.
 const TUNE = {
-  version: 'v0.8.2',
+  version: 'v0.9.0',
   // Rendering: cap the backing canvas so huge / high-DPI screens don't tank the frame rate.
   maxRenderScale: 3,        // max display pixels per game pixel (640x360 game -> at most 1920x1080 backing)
   // Screen flashes (1 = the old full-strength look)
@@ -89,6 +89,16 @@ const TUNE = {
   shadowDelay: 1.0,         // Shadow: in the dark, enemies need this many extra seconds to notice you
   clingClimb: 0.7,          // Cling: wall climb speed (px per frame) in the human forms
   lashCooldown: 4,          // Abomination keeps the Lash: tap Q (hold Q = charge)
+  // ---- v0.9 Level 1 = the active tutorial (Omer 17.12): key caps instead of green text, mutation challenges, secrets ----
+  tut: {
+    holdPop: 0.45,          // seconds a "hold" key has to be held before its cap pops
+    bannerTime: 2.6,        // seconds the NEW POWER pause lasts after each mutation
+    slowmo: 0.3,            // game speed during the first strike's slow motion
+    slowmoTime: 0.6,        // real seconds of that slow motion
+    lightsOff: 14,          // secret: the Security Wing light switch keeps the lights off this long
+    steamCd: 8,             // secret: seconds before the steam valve can blow again
+    alarmBonusHp: 3,        // secret: beat the 4 guards the archive alarm calls, get this much max HP for the rest of the run
+  },
   // ---- v0.7 Part 2, Level 2 "Crash Site": torn apart, a spore again, no arms ----
   crash: {
     sporeHp: 6,             // the body is gone, but the spore is tougher than in Cell 09 (3)

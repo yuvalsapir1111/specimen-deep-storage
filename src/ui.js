@@ -79,6 +79,7 @@ const UI = {
   tutActs() { return this.tut ? new Set(this.hintActions(this.tut.items.filter(i => !i.done).map(i => i.key).join(' · '))) : new Set(); },
   updateTut(dt) {
     if (typeof G === 'undefined' || G.state !== 'play') return;
+    if (G.level === 1) { this.tut = null; return; }   // v0.9: Level 1 teaches with key caps (tutorial.js), no TRY IT list
     for (const a of ['left', 'right', 'jump', 'light']) if (Input.hit(a)) this.tutPressed.add(a);
     if (G.player && (G.player.state === 'wall' || G.player.state === 'ceil')) G.flags.tutClimb = true;
     const id = G.level > 1 ? 'L' + G.level : G.form;
@@ -334,7 +335,8 @@ const UI = {
         const d = m.kind === 'down' ? 1 : -1, ay = y - d * (10 * k) + d * bob;
         s.beginPath(); s.moveTo(x - 6 * k, ay - d * 6 * k); s.lineTo(x, ay); s.lineTo(x + 6 * k, ay - d * 6 * k); s.stroke();
         s.beginPath(); s.moveTo(x - 6 * k, ay - d * 11 * k); s.lineTo(x, ay - d * 5 * k); s.lineTo(x + 6 * k, ay - d * 11 * k); s.stroke();
-        if (m.label) s.fillText(KEYLBL(m.label), x, ay - d * 19 * k);
+        if (m.label && G.level === 1 && parseKeys(m.label)) Tut1.drawKeys(s, x, ay - d * 21 * k, parseKeys(m.label), k, font, { pulse: true });   // v0.9: keys as caps
+        else if (m.label) s.fillText(KEYLBL(m.label), x, ay - d * 19 * k);
       } else if (m.kind === 'danger') {
         s.beginPath(); s.ellipse(x, y, 7 * k, 4 * k, 0, 0, Math.PI * 2); s.stroke();
         s.beginPath(); s.arc(x, y, 2 * k, 0, Math.PI * 2); s.fill();
@@ -351,7 +353,7 @@ const UI = {
 
     // --- instinct text, scratched and shaking, next to the creature ---
     const ins = this.instinct;
-    if (ins) {
+    if (ins && G.level !== 1) {   // v0.9 (Omer): no green text in Level 1; its keys show as caps (tutorial.js)
       const a = Math.min(1, ins.t * 4);
       const lift = p.form && p.form !== 'spore' ? (p.form === 'abom' ? 10 : 34) : 26;
       const sx = ox + (p.cx - game.camX + 26 + (p.form === 'abom' ? 14 : 0)) * k, sy = oy + (p.y - game.camY - lift) * k;
@@ -407,7 +409,7 @@ const UI = {
     }
     if (!Input.held('controls')) this.drawTut(s, k, ox, oy, font);
     // v0.8.2 (Daniel): the mutation names what you just got, big, on the letterbox
-    if (G.state === 'mutate' && G.mut && G.mut.t > 1) {
+    if (G.state === 'mutate' && G.mut && G.mut.t > 1 && G.level !== 1) {
       const lines = G.mut.kind === 'choir' ? ['NEW POWERS', 'K  lash        hold K  scream (stuns everyone close)'] : ['NEW POWERS', 'hold K  charge through anything        BLOODLUST: kills heal you'];
       s.save(); s.globalAlpha = Math.min(1, (G.mut.t - 1) * 2); s.textAlign = 'center'; s.textBaseline = 'middle';
       s.shadowColor = 'rgba(255,200,60,0.9)'; s.shadowBlur = 8 * k;
