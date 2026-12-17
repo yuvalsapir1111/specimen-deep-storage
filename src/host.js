@@ -63,7 +63,7 @@ class Host {
       FX.burst(this.cx, this.cy - 10, { n: 6, col: COL.blood.concat(COL.goo), spd: 2, spread: 1 });
       Sfx.play('squelch'); this.hurtT = 0.1; return true;
     }
-    this.hp -= dmg; this.inv = kind === 'fire' ? 0.2 : 0.45; this.hurtT = 0.25;
+    this.hp -= dmg * TUNE.tut.dmgTaken; this.inv = kind === 'fire' ? 0.2 : 0.45; this.hurtT = 0.25;
     FX.shake(kind === 'blunt' || kind === 'saw' ? 0.45 : 0.3); FX.stop(0.07); FX.red = kind === 'fire' ? 0.5 : 0.3;
     const dir = Math.sign(this.cx - fromX) || 1;
     if (kind === 'fire') { this.burnT = 0.6; FX.fire(this.cx, this.cy, { n: 10, spd: 1.5, spread: 1.2 }); Sfx.play('screech'); }

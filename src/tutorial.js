@@ -85,7 +85,7 @@ const Tut1 = {
       const keys = parseKeys(ins.hint);
       const moveOnly = keys && keys.toks.every(t => !t.k || 'WASD'.includes(t.k) || t.k === 'SPACE');
       const dup = keys && this.req.some(r => r.keys.toks.some(t => t.k && keys.toks.some(u => u.k === t.k)));
-      if (keys && !dup && !(G.form === 'spore' && moveOnly)) this.cue('ins:' + ins.text + '|' + ins.hint, null, null, keys);
+      if (keys && !dup && !(moveOnly && (G.form === 'spore' || this.popped.has('walk')))) this.cue('ins:' + ins.text + '|' + ins.hint, null, null, keys);
     }
 
     // --- press / hold pops ---
@@ -129,7 +129,7 @@ const Tut1 = {
       this.drawCluster(s, k, ox, oy, font);
       for (const r of this.last) {
         const a = this.anim.get(r.id) || { t: 0 };
-        if (r.id === 'stone' || r.id === 'heart') {          // shimmer: glints circling the thing
+        if (false) {          // shimmer: glints circling the thing
           const o = r.id === 'stone' ? ACT.stone : ACT.heart;
           for (let i = 0; i < 4; i++) {
             const an = G.time * 1.6 + i * Math.PI / 2, rr = 13 + 3 * Math.sin(G.time * 3 + i), gx = ox + (o.x - G.camX + Math.cos(an) * rr) * k, gy = oy + (o.y - G.camY + Math.sin(an) * rr * 0.7) * k, gl = (1.5 + Math.sin(G.time * 7 + i * 2)) * k;
@@ -139,6 +139,7 @@ const Tut1 = {
         const fade = Math.min(1, a.t * 5);
         this.drawKeys(s, ox + r.sx * k, oy + r.sy * k, r.keys, k, font, { alpha: fade, pulse: r.strong, hold: r.keys.hold ? Math.min(1, (this.holdT.get(r.id) || 0) / r.holdFor) : 0 });
       }
+      this.drawRelics(s, k, ox, oy);
       this.drawTab(s, k, ox, oy, font);
       Secrets.draw(s, k, ox, oy, font);
     }
@@ -155,7 +156,7 @@ const Tut1 = {
     s.translate(x, y); s.scale(sc, sc);
     s.globalAlpha = (o.alpha ?? 1);
     const pulse = 0.5 + 0.5 * Math.sin(G.time * 6);
-    if (o.pulse && !o.dim) { s.shadowColor = `rgba(255,205,90,${0.55 + 0.4 * pulse})`; s.shadowBlur = (6 + 6 * pulse) * k; }
+    if (o.pulse && !o.dim) { s.shadowColor = `rgba(182,255,58,${0.55 + 0.4 * pulse})`; s.shadowBlur = (6 + 6 * pulse) * k; }
     const r = 3 * k;
     s.beginPath();
     s.moveTo(-w / 2 + r, -h / 2); s.arcTo(w / 2, -h / 2, w / 2, h / 2, r); s.arcTo(w / 2, h / 2, -w / 2, h / 2, r);
@@ -163,7 +164,7 @@ const Tut1 = {
     if (!o.dim) { s.fillStyle = 'rgba(14,14,12,0.88)'; s.fill(); }
     s.shadowBlur = 0;
     s.lineWidth = Math.max(1, 1.2 * k);
-    s.strokeStyle = o.dim ? 'rgba(220,215,195,0.35)' : o.pulse ? `rgba(255,${215 + 25 * pulse | 0},${120 + 60 * pulse | 0},1)` : 'rgba(240,235,215,0.95)';
+    s.strokeStyle = o.dim ? 'rgba(220,215,195,0.35)' : o.pulse ? `rgba(${170 + 60 * pulse | 0},255,${60 + 120 * pulse | 0},1)` : 'rgba(240,235,215,0.95)';
     s.stroke();
     if (!o.dim) { s.fillStyle = 'rgba(255,255,255,0.10)'; s.fillRect(-w / 2 + 2 * k, -h / 2 + 2 * k, w - 4 * k, 2 * k); }   // keycap shine
     s.fillStyle = o.dim ? 'rgba(220,215,195,0.4)' : '#f6f0dc';
@@ -171,8 +172,8 @@ const Tut1 = {
     s.fillText(label, 0, 0.5 * k);
     if (o.hold !== undefined && o.holdBar) {
       s.fillStyle = 'rgba(0,0,0,0.6)'; s.fillRect(-w / 2, h / 2 + 3 * k, w, 3 * k);
-      s.strokeStyle = 'rgba(255,210,80,0.55)'; s.lineWidth = Math.max(1, 0.7 * k); s.strokeRect(-w / 2, h / 2 + 3 * k, w, 3 * k);
-      s.fillStyle = '#ffd250'; s.fillRect(-w / 2, h / 2 + 3 * k, w * o.hold, 3 * k);
+      s.strokeStyle = 'rgba(182,255,58,0.55)'; s.lineWidth = Math.max(1, 0.7 * k); s.strokeRect(-w / 2, h / 2 + 3 * k, w, 3 * k);
+      s.fillStyle = COL.alien; s.fillRect(-w / 2, h / 2 + 3 * k, w * o.hold, 3 * k);
     }
     s.restore();
     return w;
@@ -186,7 +187,7 @@ const Tut1 = {
     let cx = x - total / 2;
     const bob = Math.sin(G.time * 4) * 1.5 * k;
     for (const it of items) {
-      if (it.word) { s.save(); s.globalAlpha = (o.alpha ?? 1) * 0.9; s.font = font(6); s.fillStyle = '#ffd98a'; s.textAlign = 'center'; s.textBaseline = 'middle'; s.fillText(it.word, cx + it.w / 2, y + bob + 0.5 * k); s.restore(); }
+      if (it.word) { s.save(); s.globalAlpha = (o.alpha ?? 1) * 0.9; s.font = font(6); s.fillStyle = '#c8f08a'; s.textAlign = 'center'; s.textBaseline = 'middle'; s.fillText(it.word, cx + it.w / 2, y + bob + 0.5 * k); s.restore(); }
       else if (it.k) this.cap(s, cx + it.w / 2, y + bob, it.k, k, font, { alpha: o.alpha, pulse: o.pulse, hold: o.hold, holdBar: keys.hold });
       else { s.save(); s.globalAlpha = (o.alpha ?? 1) * 0.8; s.font = font(7); s.fillStyle = '#e8e2cc'; s.textAlign = 'center'; s.textBaseline = 'middle'; s.fillText(it.sep, cx + it.w / 2, y + bob); s.restore(); }
       cx += it.w + gap;
@@ -197,9 +198,9 @@ const Tut1 = {
     const t = q.t / 0.6, x = q.tab ? ox + (VW - 30) * k : ox + q.x * k, y = q.tab ? oy + 22 * k : oy + q.y * k;
     s.save();
     s.globalAlpha = 1 - t;
-    s.strokeStyle = `rgba(255,220,120,${1 - t})`; s.lineWidth = Math.max(1, 2 * k * (1 - t));
+    s.strokeStyle = `rgba(182,255,58,${1 - t})`; s.lineWidth = Math.max(1, 2 * k * (1 - t));
     s.beginPath(); s.arc(x, y, (8 + 26 * easeOut(t)) * k, 0, Math.PI * 2); s.stroke();
-    s.fillStyle = '#fff3c0';
+    s.fillStyle = '#e6ffb0';
     for (let i = 0; i < 8; i++) {
       const a = i / 8 * Math.PI * 2 + 0.3, d = (10 + 22 * easeOut(t)) * k;
       s.fillRect(x + Math.cos(a) * d - k, y + Math.sin(a) * d - k, 2 * k, 2 * k);
@@ -229,11 +230,41 @@ const Tut1 = {
   },
   burstAt(s, x, y, t, k, alpha = 1) {
     s.save(); s.globalAlpha = alpha * (1 - t);
-    s.strokeStyle = 'rgba(255,220,120,1)'; s.lineWidth = Math.max(1, 1.5 * k);
+    s.strokeStyle = 'rgba(182,255,58,1)'; s.lineWidth = Math.max(1, 1.5 * k);
     s.beginPath(); s.arc(x, y, (7 + 18 * easeOut(t)) * k, 0, Math.PI * 2); s.stroke();
-    s.fillStyle = '#fff3c0';
+    s.fillStyle = '#e6ffb0';
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, d = (8 + 16 * easeOut(t)) * k; s.fillRect(x + Math.cos(a) * d - k, y + Math.sin(a) * d - k, 2 * k, 2 * k); }
     s.restore();
+  },
+  // v0.9.1 (Omer): the stone and the heart really shine: a breathing halo, light rays and circling glints
+  drawRelics(s, k, ox, oy) {
+    const f = G.flags, p = G.player, t = G.time;
+    const list = [];
+    if (f.archEnter && !ACT.stone.taken && p.form === 'host') list.push([ACT.stone, '210,150,255']);
+    if (f.surgEnter && !ACT.heart.taken && p.form === 'choir') list.push([ACT.heart, '182,255,58']);
+    for (const [o, col] of list) {
+      const x = ox + (o.x - G.camX) * k, y = oy + (o.y + Math.sin(t * 2) * 3 - G.camY) * k;
+      if (x < -200 * k || x > ox + (VW + 200) * k) continue;
+      const near = clamp(1 - Math.abs(p.cx - o.x) / 260, 0.35, 1), br = 0.75 + 0.25 * Math.sin(t * 3);
+      s.save(); s.globalCompositeOperation = 'lighter';
+      const R = (46 + 8 * Math.sin(t * 3)) * k, g = s.createRadialGradient(x, y, 0, x, y, R);
+      g.addColorStop(0, `rgba(255,255,255,${0.55 * near * br})`); g.addColorStop(0.25, `rgba(${col},${0.5 * near * br})`); g.addColorStop(1, `rgba(${col},0)`);
+      s.fillStyle = g; s.fillRect(x - R, y - R, R * 2, R * 2);
+      for (let i = 0; i < 8; i++) {                   // slow-turning rays
+        const a = t * 0.5 + i * Math.PI / 4, len = (40 + 14 * Math.sin(t * 2 + i)) * k;
+        const rg = s.createLinearGradient(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len);
+        rg.addColorStop(0, `rgba(${col},${0.45 * near})`); rg.addColorStop(1, `rgba(${col},0)`);
+        s.strokeStyle = rg; s.lineWidth = 2.2 * k; s.beginPath(); s.moveTo(x, y); s.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); s.stroke();
+      }
+      const ring = (t * 0.8) % 1;                       // a pulse ring rolling out
+      s.strokeStyle = `rgba(${col},${(1 - ring) * 0.7 * near})`; s.lineWidth = 1.5 * k;
+      s.beginPath(); s.arc(x, y, (10 + 40 * ring) * k, 0, Math.PI * 2); s.stroke();
+      for (let i = 0; i < 6; i++) {
+        const an = t * 1.6 + i * Math.PI / 3, rr = 16 + 4 * Math.sin(t * 3 + i), gx = x + Math.cos(an) * rr * k, gy = y + Math.sin(an) * rr * 0.7 * k, gl = (1.5 + Math.sin(t * 7 + i * 2)) * k;
+        s.globalAlpha = 0.7 + 0.3 * Math.sin(t * 5 + i); s.fillStyle = '#ffffff'; s.fillRect(gx - gl, gy - k / 2, gl * 2, k); s.fillRect(gx - k / 2, gy - gl, k, gl * 2);
+      }
+      s.restore();
+    }
   },
   // TAB pulses next to the "hold TAB" reminder until it is pressed once
   drawTab(s, k, ox, oy, font) {
@@ -249,8 +280,8 @@ const Tut1 = {
     s.save(); s.globalAlpha = Math.max(0, a);
     const cx = ox + (VW / 2) * k, cy = oy + 70 * k;
     s.textAlign = 'center'; s.textBaseline = 'middle';
-    s.shadowColor = 'rgba(255,200,60,0.9)'; s.shadowBlur = 12 * k;
-    s.font = font(18); s.fillStyle = '#ffd250';
+    s.shadowColor = 'rgba(182,255,58,0.9)'; s.shadowBlur = 12 * k;
+    s.font = font(18); s.fillStyle = COL.alien;
     s.fillText(b.kind === 'choir' ? 'NEW POWER' : 'NEW POWER', cx, cy);
     s.shadowBlur = 0;
     rows.forEach(([key, name], i) => {
@@ -281,6 +312,37 @@ function tut1Logic(dt) {
   if (first && !first.alive) Tut1.pop('first');
   else if (first && ['idle', 'patrol'].includes(first.state) && inReach(first, 34)) Tut1.cue('first', first.x, first.eyeY - 18, 'J');
 
+  // v0.9.1 (Omer): teach the dash right after taking the doctor: first walk, then SHIFT
+  const lab = p.form === 'host' && p.cx < 166 * 16 && !G.enemies.some(e => e.alive && e.state === 'alert');
+  if (lab && !Tut1.popped.has('walk')) Tut1.cue('walk', p.cx, p.y - 16, 'A / D');
+  else if (lab && !f.dodged) Tut1.cue('dash', p.cx, p.y - 16, 'SHIFT', { press: false });
+  if (f.dodged) Tut1.pop('dash');
+
+  // v0.9.1 ("the tutorial is not enough"): one lesson per move, each over the enemy it works on
+  if (p.form === 'host') {
+    const foe = G.enemies.find(e => e.active && e.state === 'alert' && Math.abs(e.x - p.cx) < 60 && e.zone >= 2);
+    if (f.slowmo && !f.combo3 && foe) Tut1.cue('combo', foe.x, foe.eyeY - 18, 'J J J', { press: false });
+    if (f.combo3) Tut1.pop('combo');
+    if (f.combo3 && !f.heavy && foe) Tut1.cue('heavy', foe.x, foe.eyeY - 18, 'hold J', { press: false, holdFor: 0.6 });
+    if (f.heavy) Tut1.pop('heavy');
+    const swing = G.enemies.find(e => e.active && e.state === 'alert' && (e.swingT > 0 || e.aim > 0.3) && Math.abs(e.x - p.cx) < 200);
+    if (f.dodged && !f.dodgeHit && swing) Tut1.cue('dodge2', p.cx, p.y - 16, 'SHIFT');
+    if (Tut1.popped.has('dodge2')) f.dodgeHit = true;
+  }
+  if (p.form === 'choir') {
+    const shield = G.enemies.find(e => e.active && e.weapon === 'shield' && Math.abs(e.x - p.cx) < WHIP_RANGE);
+    if (f.lockRipped && !f.ripped && shield) Tut1.cue('rip', shield.x, shield.eyeY - 18, 'K', { press: false });
+    if (f.ripped) Tut1.pop('rip');
+    const crowd = G.enemies.filter(e => e.active && e.state === 'alert' && Math.abs(e.x - p.cx) < 150).length;
+    if (!f.screamed && crowd >= 2 && p.screamCd <= 0) Tut1.cue('scream', p.cx, p.y - 16, 'hold K', { press: false, holdFor: 0.4 });
+    if (f.screamed) Tut1.pop('scream');
+  }
+  if (p.form === 'abom') {
+    const crowd = G.enemies.filter(e => e.active && e.state === 'alert' && Math.abs(e.x - p.cx) < 120).length;
+    if (f.shutterDown && !f.slammed && crowd >= 2) Tut1.cue('slam', p.cx, p.y - 16, 'hold J', { press: false, holdFor: 0.6 });
+    if (f.slammed) Tut1.pop('slam');
+  }
+
   // a body close by, calm moment, never fed yet: hold L over it
   if (!f.fed) {
     const fighting = G.enemies.some(e => e.alive && e.state === 'alert' && Math.abs(e.x - p.cx) < 260);
@@ -293,9 +355,7 @@ function tut1Logic(dt) {
   const victim = G.enemies.find(e => e.active && inReach(e, p.form === 'abom' ? 46 : 34) && executable(e) && e.state !== 'patrol' && e.state !== 'idle');
   if (victim) Tut1.cue(takeId, victim.x, victim.eyeY - 18, 'L');
 
-  // the stone and the heart: shimmer + L when close, a burst of light when used
-  if (f.archEnter && !ACT.stone.taken && p.form === 'host' && Math.abs(p.cx - ACT.stone.x) < 80) Tut1.cue('stone', ACT.stone.x, ACT.stone.y - 22, 'L', { strong: Math.abs(p.cx - ACT.stone.x) < 40 });
-  if (f.surgEnter && !ACT.heart.taken && p.form === 'choir' && Math.abs(p.cx - ACT.heart.x) < 90) Tut1.cue('heart', ACT.heart.x, ACT.heart.y - 24, 'L', { strong: Math.abs(p.cx - ACT.heart.x) < 44 });
+  // v0.9.1 (Omer): the stone and the heart get no key; they shine (drawRelics) so it's obvious they're meant to be used
 
   // challenge 1: the Choir lashes the lock off the archive door
   if (p.form === 'choir' && ACT.stone.taken && !f.lockRipped) {
@@ -452,7 +512,7 @@ const Secrets = {
         w.done = true;
         G.flags.bonusHp = TUNE.tut.alarmBonusHp;
         const p = G.player; p.maxHp += TUNE.tut.alarmBonusHp; p.hp = p.maxHp;
-        Sfx.play('feed'); Sfx.play('roar'); FX.ring(p.cx, p.cy, 90, '255,210,80', 0.6, 5); FX.flash(p.cx, p.cy, 90, 1, '255,210,80', 0.4);
+        Sfx.play('feed'); Sfx.play('roar'); FX.ring(p.cx, p.cy, 90, '182,255,58', 0.6, 5); FX.flash(p.cx, p.cy, 90, 1, '182,255,58', 0.4);
         this.rewardT = 3.5;
         UI.radio('[CTRL] ...Armory team? Armory, respond.', 1);
       }
@@ -494,21 +554,30 @@ const Secrets = {
     const t = G.time;
     for (const [i, q] of this.list.entries()) {
       if (this.found.has(q.id) && q.id !== 'switch' && q.id !== 'valve') continue;
-      const ph = (t * 0.28 + i * 0.37) % 1;
-      if (ph > 0.08) continue;
-      const a = Math.sin(ph / 0.08 * Math.PI) * 0.75, x = ox + (q.x - G.camX) * k, y = oy + (q.y - 4 - G.camY) * k, r = 4 * k;
+      if (q.cd > 0) continue;
+      // v0.9.1 (Omer: "I didn't find them"): a soft shiny glow behind each one, always on
+      { const x = ox + (q.x - G.camX) * k, y = oy + (q.y - 2 - G.camY) * k, br = 0.6 + 0.4 * Math.sin(t * 2.5 + i), R = (22 + 3 * Math.sin(t * 2.5 + i)) * k;
+        if (x > -R && x < ox + VW * k + R) {
+          s.save(); s.globalCompositeOperation = 'lighter';
+          const g = s.createRadialGradient(x, y, 0, x, y, R);
+          g.addColorStop(0, `rgba(230,255,190,${0.42 * br})`); g.addColorStop(0.4, `rgba(182,255,58,${0.22 * br})`); g.addColorStop(1, 'rgba(182,255,58,0)');
+          s.fillStyle = g; s.fillRect(x - R, y - R, R * 2, R * 2); s.restore();
+        } }
+      const ph = (t * 0.6 + i * 0.37) % 1;
+      if (ph > 0.12) continue;
+      const a = Math.sin(ph / 0.12 * Math.PI), x = ox + (q.x - G.camX) * k + 5 * k, y = oy + (q.y - 8 - G.camY) * k, r = 5 * k;
       s.save(); s.globalAlpha = a; s.strokeStyle = '#fff6d0'; s.lineWidth = Math.max(1, 0.8 * k);
       s.beginPath(); s.moveTo(x - r, y); s.lineTo(x + r, y); s.moveTo(x, y - r); s.lineTo(x, y + r); s.stroke(); s.restore();
     }
     if (this.toastT > 0) {
       s.save(); s.globalAlpha = Math.min(1, this.toastT * 2); s.font = font(8); s.textAlign = 'right'; s.textBaseline = 'top';
-      s.shadowColor = 'rgba(255,200,60,0.9)'; s.shadowBlur = 8 * k; s.fillStyle = '#ffd250';
+      s.shadowColor = 'rgba(182,255,58,0.9)'; s.shadowBlur = 8 * k; s.fillStyle = COL.alien;
       s.fillText(`◆ ${this.found.size} / ${this.list.length}`, ox + (VW - 8) * k, oy + 34 * k);
       s.restore();
     }
     if (this.rewardT > 0) {
       s.save(); s.globalAlpha = Math.min(1, this.rewardT * 2); s.font = font(8); s.textAlign = 'left'; s.textBaseline = 'middle';
-      s.shadowColor = 'rgba(255,200,60,0.9)'; s.shadowBlur = 8 * k; s.fillStyle = '#ffd250';
+      s.shadowColor = 'rgba(182,255,58,0.9)'; s.shadowBlur = 8 * k; s.fillStyle = COL.alien;
       s.fillText(`+${TUNE.tut.alarmBonusHp} MAX`, ox + 104 * k, oy + 14 * k);
       s.restore();
     }

@@ -43,7 +43,7 @@ function makeCanvas(w, h) {
 // TUNE: every balance / feel number added from playtests lives here (v0.4+).
 // Change these, not the game files.
 const TUNE = {
-  version: 'v0.9.0',
+  version: 'v0.9.1',
   // Rendering: cap the backing canvas so huge / high-DPI screens don't tank the frame rate.
   maxRenderScale: 3,        // max display pixels per game pixel (640x360 game -> at most 1920x1080 backing)
   // Screen flashes (1 = the old full-strength look)
@@ -60,21 +60,21 @@ const TUNE = {
   promptHold: 3.2,          // seconds a prompt stays up before the next one may replace it
 
   // ---- v0.5: power curve (playtest: "too easy", "the abomination never gets stronger") ----
-  formHp: { host: 7, choir: 16, abom: 26 },   // choir 14 -> 16 (v0.6 small trim)
+  formHp: { host: 8, choir: 18, abom: 30 },   // v0.9.1 (Omer: 'too hard'): 7/16/26 -> 8/18/30
   heal: {
     feedHost: 1, feedLater: 2,   // eating a corpse
     exec: 2,                     // doctor crushing a head
     execChoir: 3, execAbom: 3,   // the bigger forms' takedowns
     abomFinisher: 6,             // "NOTHING LEFT" used to refill the whole bar
   },
-  lateZoneHp: [20, 22, 23],   // enemies in these zones get +1 HP (Choir zones 10-13 left at base: Omer 15.12, 'too many right after the stone')
+  lateZoneHp: [],   // v0.9.1 (Omer: 'too hard'): was [20, 22, 23];   // enemies in these zones get +1 HP (Choir zones 10-13 left at base: Omer 15.12, 'too many right after the stone')
   // ---- v0.6: the Juggernaut (Omer: "way too easy") ----
   boss: {
-    armor: 48, hp: 36,              // was 32 / 20 (breaks at 3 HP)
-    sawDmg: 3, gunNear: 3, gunFar: 2, stompDmg: 2, rushDmg: 3,   // was 2 / 2 / 1 / 1 / -
+    armor: 34, hp: 26,              // v0.9.1 (Omer: 'a bit less tanky'): was 48 / 36 (breaks at 3 HP)
+    sawDmg: 2, gunNear: 2, gunFar: 2, stompDmg: 2, rushDmg: 2,   // v0.9.1: was 3 / 3 / 2 / 2 / 3
     speed: [1.0, 1.25],             // phase 1 / phase 2 (was 0.9 / 1.15)
     rushChance: 0.45,               // when you keep your distance it shoulder-charges across the arena
-    addsAtPhase2: 2, addsAtHalf: 2, // it calls Team 6 down the ropes when the armor goes, and again at half HP
+    addsAtPhase2: 1, addsAtHalf: 1,   // v0.9.1: was 2 / 2. // it calls Team 6 down the ropes when the armor goes, and again at half HP
   },
   abomKillHeal: 1,          // Bloodlust: HP the Abomination gets back per kill
   // ---- v0.5: feeding cap (playtest: "I just ate to full HP every fight") ----
@@ -97,7 +97,8 @@ const TUNE = {
     slowmoTime: 0.6,        // real seconds of that slow motion
     lightsOff: 14,          // secret: the Security Wing light switch keeps the lights off this long
     steamCd: 8,             // secret: seconds before the steam valve can blow again
-    alarmBonusHp: 3,        // secret: beat the 4 guards the archive alarm calls, get this much max HP for the rest of the run
+    alarmBonusHp: 3,
+    dmgTaken: 0.75,         // v0.9.1 (Omer: 'too hard'): the body takes this share of every hit in Level 1        // secret: beat the 4 guards the archive alarm calls, get this much max HP for the rest of the run
   },
   // ---- v0.7 Part 2, Level 2 "Crash Site": torn apart, a spore again, no arms ----
   crash: {
