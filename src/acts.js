@@ -586,6 +586,9 @@ function startMutation(kind) {
   p.face = Math.sign((kind === 'choir' ? ACT.stone.x : ACT.heart.x) - p.cx) || 1;
   UI.clear();
   Sfx.play(kind === 'choir' ? 'hum' : 'heartBig');
+  // v0.9: a burst of light when you use it
+  const o = kind === 'choir' ? ACT.stone : ACT.heart, col = kind === 'choir' ? '210,140,255' : '182,255,58';
+  FX.flash(o.x, o.y, 160, 1, col, 0.5); FX.ring(o.x, o.y, 110, col, 0.6, 4); Sfx.play('tink');
 }
 
 function updateMutation(dt) {
@@ -640,12 +643,12 @@ function mutateChoir(m, p, t, once) {
       Sfx.play('glass');
       for (const l of Level.lamps) if (l.kind === 'case') l.mult = 0.3;
     });
-    if (t > 5.6) once('say', () => UI.say('CHOIR.', ''));
-    if (t > 7.4) {
+    if (t > 5.3) once('banner', () => Tut1.showBanner('choir'));   // v0.9: a short pause that names the new power
+    if (t > 5.5 + TUNE.tut.bannerTime) {
       G.state = 'play'; G.mut = null; FX.zoomTarget = 0;
       p.state = 'move'; p.inv = 0.5; p.hp = p.maxHp;
       stoneLamp.mult = 0.25;
-      Level.setDoor(Level.DOOR.ARCH_OUT, true);
+      // v0.9: the exit stays locked until the Choir lashes the lock off (tutorial.js, challenge 1)
       G.checkpoint = { x: C(290), hp: p.maxHp, face: 1, zone: 10, form: 'choir' };
       G.flags.cp_c1 = false;
       UI.clear();
@@ -696,11 +699,11 @@ function mutateAbom(m, p, t, once) {
       FX.burst(CC(436), 160, { n: 30, col: ['rgba(255,255,255,0.9)', '#fff6c0'], spd: 3, stain: false, bounce: 1 });
       Sfx.play('glass');
     });
-    if (t > 5.6) once('say', () => UI.say('ABOMINATION.', ''));
-    if (t > 7.2) {
+    if (t > 5.3) once('banner', () => Tut1.showBanner('abom'));
+    if (t > 5.5 + TUNE.tut.bannerTime) {
       G.state = 'play'; G.mut = null; FX.zoomTarget = 0;
       p.state = 'move'; p.inv = 0.5; p.hp = p.maxHp;
-      Level.setDoor(Level.DOOR.HANGAR, true);
+      // v0.9: the hangar shutter is jammed: the Abomination has to charge through it (tutorial.js, challenge 2)
       G.checkpoint = { x: C(440), hp: p.maxHp, face: 1, zone: 20, form: 'abom' };
       UI.radio('[CTRL] Theatre is dark. Theatre, respond- what is that NOISE-', 0.6);
       UI.clear();
@@ -1155,10 +1158,10 @@ function devStart(hash) {
   Object.assign(f, { cleared: true, ambush: true, released: true, squadGo: true, cpAmbush: true, hostIntro: true, archEnter: true, kills: 0 });
   for (const d of [D.LAB, D.AMBUSH, D.ARCHIVE]) Level.setDoor(d, true);
   Level.setDoor(D.BEHIND, false);
-  if (s.zone >= 10) { ACT.stone.taken = true; Level.setDoor(D.ARCH_OUT, true); f.contEnter = s.zone > 10; }
+  if (s.zone >= 10) { ACT.stone.taken = true; Level.setDoor(D.ARCH_OUT, true); f.contEnter = s.zone > 10; f.lockRipped = true; }
   if (s.zone > 11) { f.clrA = true; Level.setDoor(D.CONT_A, true); }
   if (s.zone > 12) { f.clrB = true; Level.setDoor(D.CONT_B, true); }
-  if (s.zone >= 20) { f.clrC = true; Level.setDoor(D.SURGERY, true); f.surgEnter = true; ACT.heart.taken = true; Level.setDoor(D.HANGAR, true); }
+  if (s.zone >= 20) { f.clrC = true; Level.setDoor(D.SURGERY, true); f.surgEnter = true; ACT.heart.taken = true; Level.setDoor(D.HANGAR, true); f.shutterDown = true; }
   if (s.zone >= 21) { f.wave1 = f.wave1b = f.wave2 = f.wave2Go = f.wave2Shut = true; }
   if (s.zone >= 30) { f.bossCall = true; G.boss = new Juggernaut(C(588)); G.boss.dead = true; G.boss.alive = false; }
   for (const k of ['c1', 'c2', 'c3', 'h1']) f['cp_' + k] = false;
