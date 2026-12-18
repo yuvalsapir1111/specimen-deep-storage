@@ -25,7 +25,7 @@ function mineLayout(L) {
   fill(12, 14, 15, 17, T.WOOD);                    // a shed at the edge of town (climb it, look around)
   // Main Street: two solid buildings split the street. Climb the walls, cross the roofs, hang under the porch roof.
   fill(60, 11, 65, 17, T.WOOD); fill(66, 12, 71, 12, T.WOOD);     // the assay office and its porch roof
-  fill(84, 12, 89, 17, T.WOOD); fill(78, 12, 83, 12, T.WOOD);     // the hotel and its porch roof (on the left)
+  fill(84, 12, 89, 17, T.WOOD); fill(90, 12, 95, 12, T.WOOD);     // the hotel and its porch roof. v0.9.2 (Omer stuck 18.12): the porch moved to the right side; on the left it sealed the climb
   // the mine yard: the ore bin, and the ore conveyor over the dark middle
   fill(134, 13, 137, 17, T.WOOD);
   fill(136, 11, 153, 11, T.WOOD);
@@ -212,7 +212,7 @@ function spawnMineEnemies() {
 function startLevel3() {
   Level.buildCustom(3, mineLayout, minePaint, (MN.END + 1) * TILE, mineDark);
   spawnMineEnemies();
-  FX.reset(); UI.reset();
+  FX.reset(); UI.reset(); Tut1.reset(true);
   G.level = 3; G.form = 'spore'; G.state = 'play';
   G.flags = {}; G.feedCd = 0; G.feedsByZone = {}; G.seq = null; G.exec = null; G.feed = null; G.mut = null; G.launch = null; G.boss = null;
   G.time = 0; G.lastAlarm = -99;

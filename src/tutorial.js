@@ -15,19 +15,24 @@ const KEY_TOKEN = /^(SHIFT|SPACE|TAB|[JKQLEWASD])$/;
 
 // 'hold J' / 'J J J' / 'W + Q' / 'A / D' / 'Q or J' / 'creep up, E' -> { hold, toks: [{ k } | { sep }] } or null
 function parseKeys(hint) {
+  // v0.9.2: reads any hint in the game. Uppercase key names are keys ('E: finish it', 'A / D walk · E get out',
+  // 'walk into the rock, W / S to climb', 'hold J', 'J J J', 'Q or J'); lowercase words are dropped.
   if (!hint) return null;
-  let h = String(hint).trim();
-  if (h.includes(',')) h = h.slice(h.lastIndexOf(',') + 1).trim();
-  h = h.replace(/^([A-Z]) [a-z].*$/, '$1');               // 'W under the vent' -> 'W'
-  let hold = false;
-  if (/^hold /i.test(h)) { hold = true; h = h.slice(5); }
-  const parts = h.split(/\s+/), toks = [];
-  for (const w of parts) {
-    const u = w.toUpperCase();
-    if (KEY_TOKEN.test(u)) toks.push({ k: KEYLBL(u) });
-    else if (w === '/' || w === '+' || w === 'or') toks.push({ sep: w === 'or' ? '/' : w });
-    else return null;                                        // not a pure key hint: words only, no cap
+  const words = String(hint).replace(/[·,:]/g, ' · ').split(/\s+/).filter(Boolean);
+  const toks = [];
+  let hold = false, gap = false;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i], u = w.replace(/[.!?]$/, '');
+    if (KEY_TOKEN.test(u) && u === u.toUpperCase()) {
+      if (words[i - 1] && words[i - 1].toLowerCase() === 'hold') hold = true;
+      const lastK = toks.length && toks[toks.length - 1].k;
+      if (gap && lastK) toks.push({ sep: '·' });
+      toks.push({ k: KEYLBL(u) }); gap = false;
+    } else if ((w === '/' || w === '+' || w === 'or') && toks.length && toks[toks.length - 1].k) toks.push({ sep: w === 'or' ? '/' : w });
+    else gap = true;
   }
+  while (toks.length && toks[toks.length - 1].sep) toks.pop();
+  // drop duplicate keys in a row that came from two groups ('J strike · J ...'), keep 'J J J'
   return toks.some(t => t.k) ? { hold, toks } : null;
 }
 const capActions = keys => keys.toks.filter(t => t.k).map(t => KEY_ACTION[t.k]);
@@ -36,10 +41,12 @@ const Tut1 = {
   req: [], last: [], anim: new Map(), popped: new Set(), pops: [], holdT: new Map(),
   cluster: null, tabT: 0, tabDone: false, banner: null, sparks: [],
 
-  reset() {
+  reset(nextLevel = false) {
+    const tab = this.tabDone;
     this.req.length = 0; this.last.length = 0; this.anim.clear(); this.popped.clear(); this.pops.length = 0; this.holdT.clear();
     this.cluster = { pressed: {}, popT: {}, done: false, out: 0, t: 0 };
     this.tabDone = false; this.tabT = 0; this.banner = null; this.slowT = 0;
+    if (nextLevel) { this.cluster = null; this.tabDone = tab; }   // Levels 2-3: no movement cluster, TAB already taught
   },
 
   // Ask for a key cap this step. x, y = world position (or null = above the player). keys = 'L', 'hold J', 'J J J', ...
@@ -121,7 +128,6 @@ const Tut1 = {
 
   // ---------------- drawing (display resolution, like the HUD) ----------------
   draw(s, k, ox, oy) {
-    if (G.level !== 1) return;
     const font = (px, w = 'bold') => `${w} ${Math.round(px * k)}px "Courier New", monospace`;
     const play = G.state === 'play' && !UI.intro && !Input.held('controls');
     s.save();
@@ -141,7 +147,7 @@ const Tut1 = {
       }
       this.drawRelics(s, k, ox, oy);
       this.drawTab(s, k, ox, oy, font);
-      Secrets.draw(s, k, ox, oy, font);
+      if (G.level === 1) Secrets.draw(s, k, ox, oy, font);
     }
     for (const q of this.pops) this.drawPop(s, k, ox, oy, q, font);
     if (this.banner) this.drawBanner(s, k, ox, oy, font);
@@ -238,6 +244,7 @@ const Tut1 = {
   },
   // v0.9.1 (Omer): the stone and the heart really shine: a breathing halo, light rays and circling glints
   drawRelics(s, k, ox, oy) {
+    if (G.level !== 1) return;
     const f = G.flags, p = G.player, t = G.time;
     const list = [];
     if (f.archEnter && !ACT.stone.taken && p.form === 'host') list.push([ACT.stone, '210,150,255']);

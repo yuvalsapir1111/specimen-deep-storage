@@ -606,7 +606,7 @@ function updateSeq(dt) {
 function update(dt) {
   Tut1.beginStep();
   updateStep(dt);
-  if (G.level === 1) { Tut1.update(dt); Tut1.endStep(dt); }
+  Tut1.update(dt); Tut1.endStep(dt);
 }
 function updateStep(dt) {
   G.time += dt;
@@ -1030,7 +1030,7 @@ function frame(now) {
   renderWorld(); present();
   if (G.state === 'end') drawEndScreen();
   else UI.draw(sctx, K, OX, OY, { objective: G.state === 'play' || G.state === 'dead' ? currentObjective() : null, player: G.player, time: G.time, exposure: G.exposure, feedCd: G.feedCd, camX: G.camX, camY: G.camY, form: G.form, enemies: G.boss ? G.enemies.concat([G.boss]) : G.enemies, boss: G.boss, unmasked: G.enemies.some(e => e.alive && e.state === 'alert') });
-  if (G.state !== 'end' && G.level === 1) Tut1.draw(sctx, K, OX, OY);
+  if (G.state !== 'end') Tut1.draw(sctx, K, OX, OY);
   if (G.state === 'dead') {
     sctx.fillStyle = `rgba(0,0,0,${Math.min(1, G.deadT / 1.4)})`; sctx.fillRect(OX, OY, VW * K, VH * K);
   }
