@@ -335,7 +335,7 @@ const UI = {
         const d = m.kind === 'down' ? 1 : -1, ay = y - d * (10 * k) + d * bob;
         s.beginPath(); s.moveTo(x - 6 * k, ay - d * 6 * k); s.lineTo(x, ay); s.lineTo(x + 6 * k, ay - d * 6 * k); s.stroke();
         s.beginPath(); s.moveTo(x - 6 * k, ay - d * 11 * k); s.lineTo(x, ay - d * 5 * k); s.lineTo(x + 6 * k, ay - d * 11 * k); s.stroke();
-        if (m.label && G.level === 1 && parseKeys(m.label)) Tut1.drawKeys(s, x, ay - d * 21 * k, parseKeys(m.label), k, font, { pulse: true });   // v0.9: keys as caps
+        if (m.label && parseKeys(m.label)) Tut1.drawKeys(s, x, ay - d * 21 * k, parseKeys(m.label), k, font, { pulse: true });   // v0.9: keys as caps
         else if (m.label) s.fillText(KEYLBL(m.label), x, ay - d * 19 * k);
       } else if (m.kind === 'danger') {
         s.beginPath(); s.ellipse(x, y, 7 * k, 4 * k, 0, 0, Math.PI * 2); s.stroke();
@@ -353,7 +353,7 @@ const UI = {
 
     // --- instinct text, scratched and shaking, next to the creature ---
     const ins = this.instinct;
-    if (ins && G.level !== 1) {   // v0.9 (Omer): no green text in Level 1; its keys show as caps (tutorial.js)
+    if (ins && false) {   // v0.9.2 (Omer 18.12): no green text anywhere; hint keys show as key caps (tutorial.js)
       const a = Math.min(1, ins.t * 4);
       const lift = p.form && p.form !== 'spore' ? (p.form === 'abom' ? 10 : 34) : 26;
       const sx = ox + (p.cx - game.camX + 26 + (p.form === 'abom' ? 14 : 0)) * k, sy = oy + (p.y - game.camY - lift) * k;

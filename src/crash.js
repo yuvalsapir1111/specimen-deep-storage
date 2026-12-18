@@ -231,7 +231,7 @@ function spawnCrashEnemies() {
 function startLevel2() {
   Level.buildCustom(2, crashLayout, crashPaint, (CR.END + 1) * TILE);
   spawnCrashEnemies();
-  FX.reset(); UI.reset();
+  FX.reset(); UI.reset(); Tut1.reset(true);
   G.level = 2; G.form = 'spore'; G.state = 'play';
   G.flags = {}; G.feedCd = 0; G.feedsByZone = {}; G.seq = null; G.exec = null; G.feed = null; G.mut = null; G.launch = null; G.boss = null;
   G.time = 0; G.lastAlarm = -99;
